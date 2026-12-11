@@ -167,7 +167,21 @@ class _JournalModalState extends State<JournalModal> {
   /// Loaded only when the date selector opens (not while viewing a day).
   List<DateTime>? _availableDays;
 
-  bool _campaignMode = false;
+  /// false = "Today" (selected day only), true = "Scroll" (all days, newest
+  /// at the bottom, older days load as you scroll up).
+  bool _scrollMode = false;
+
+  /// false = "Solo" (default), true = "Friends": new text/photos/audio are
+  /// also published to friends (queued offline, uploaded when possible).
+  bool _friendsVisible = false;
+
+  /// Scroll mode: days with content currently materialized (newest first).
+  static const int _initialScrollDays = 3;
+  static const int _scrollDaysPerPage = 3;
+  int _visibleDays = _initialScrollDays;
+  bool _loadingMoreDays = false;
+  final _feedController = ScrollController();
+
   bool _sendingText = false;
   bool _sessionNoteEnabled = false;
   String? _attachSessionId;
@@ -182,7 +196,8 @@ class _JournalModalState extends State<JournalModal> {
   void initState() {
     super.initState();
     _selectedDay = JournalService.dayOnly(DateTime.now());
-    _campaignMode = JournalService.campaignModeEnabled;
+    _scrollMode = JournalService.scrollModeEnabled;
+    _friendsVisible = JournalService.friendsVisibilityEnabled;
     // After a completed focus session, or during an active workout set.
     _sessionNoteEnabled =
         widget.awaitingBreakResume || widget.preferSessionNotes;
@@ -224,18 +239,49 @@ class _JournalModalState extends State<JournalModal> {
   void dispose() {
     _textController.dispose();
     _scrollController.dispose();
+    _feedController.dispose();
     _datePickerScrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _toggleCampaign(bool enabled) async {
-    await JournalService.setCampaignModeEnabled(enabled);
-    await JournalService.ensureDailyQuote(day: _selectedDay);
+  Future<void> _setFriendsVisible(bool enabled) async {
+    setState(() => _friendsVisible = enabled);
+    await JournalService.setFriendsVisibilityEnabled(enabled);
+  }
+
+  Future<void> _setScrollMode(bool enabled) async {
+    await JournalService.setScrollModeEnabled(enabled);
+    final today = JournalService.dayOnly(DateTime.now());
+    await JournalService.ensureDailyQuote(day: today);
     if (!mounted) return;
-    setState(() => _campaignMode = enabled);
+    setState(() {
+      _scrollMode = enabled;
+      _showDatePicker = false;
+      _visibleDays = _initialScrollDays;
+      _loadingMoreDays = false;
+      _lastFeedLength = -1;
+      // "Today" always means today, even if a past day was browsed before.
+      _selectedDay = today;
+    });
+    _scrollToEnd(jump: true);
+  }
+
+  /// Scroll mode: reveal the next page of older days (called when the top
+  /// sentinel of the reversed list gets built, i.e. the user reached it).
+  void _loadMoreDays() {
+    if (_loadingMoreDays) return;
+    _loadingMoreDays = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _visibleDays += _scrollDaysPerPage;
+        _loadingMoreDays = false;
+      });
+    });
   }
 
   Future<void> _toggleDatePicker() async {
+    if (_scrollMode) return;
     if (_showDatePicker) {
       setState(() => _showDatePicker = false);
       return;
@@ -342,6 +388,20 @@ class _JournalModalState extends State<JournalModal> {
 
   Future<void> _scrollToEnd({bool jump = false}) async {
     await Future<void>.delayed(Duration(milliseconds: jump ? 16 : 80));
+    if (_scrollMode) {
+      // Reversed list: offset 0 is the latest entry at the bottom.
+      if (!_feedController.hasClients) return;
+      if (jump) {
+        _feedController.jumpTo(0);
+      } else {
+        await _feedController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+        );
+      }
+      return;
+    }
     if (!_scrollController.hasClients) return;
     final target = _scrollController.position.maxScrollExtent;
     if (jump) {
@@ -392,7 +452,7 @@ class _JournalModalState extends State<JournalModal> {
             children: [
               Expanded(
                 child: InkWell(
-                  onTap: _toggleDatePicker,
+                  onTap: _scrollMode ? null : _toggleDatePicker,
                   borderRadius: BorderRadius.circular(AppUiSizes.radiusSm),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -400,30 +460,46 @@ class _JournalModalState extends State<JournalModal> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          _formatDate(_selectedDay),
+                          _scrollMode ? 'Journal' : _formatDate(_selectedDay),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.2,
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          _showDatePicker
-                              ? Icons.expand_less
-                              : Icons.expand_more,
-                          size: 20,
-                          color: AppColorPalette.grey700,
-                        ),
+                        if (!_scrollMode) ...[
+                          const SizedBox(width: 4),
+                          Icon(
+                            _showDatePicker
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                            size: 20,
+                            color: AppColorPalette.grey700,
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 ),
               ),
+              Tooltip(
+                message: _friendsVisible
+                    ? 'New entries are shared with friends'
+                    : 'New entries stay on this device',
+                child: OnOffToggle(
+                  value: _friendsVisible,
+                  onChanged: _setFriendsVisible,
+                  onLabel: 'Friends',
+                  offLabel: 'Solo',
+                  activeColor: AppColorPalette.primary,
+                  size: SettingsRectChipSize.compact,
+                ),
+              ),
+              const SizedBox(width: AppUiSizes.sm),
               OnOffToggle(
-                value: _campaignMode,
-                onChanged: _toggleCampaign,
-                onLabel: 'Campaign',
-                offLabel: 'Regular',
+                value: _scrollMode,
+                onChanged: _setScrollMode,
+                onLabel: 'Scroll',
+                offLabel: 'Today',
                 activeColor: AppColorPalette.primary,
                 size: SettingsRectChipSize.compact,
               ),
@@ -441,17 +517,11 @@ class _JournalModalState extends State<JournalModal> {
                           JournalService.boxName,
                         ).listenable(),
                         builder: (context, box, _) {
+                          if (_scrollMode) return _buildScrollFeed(theme);
                           // Lazy: only materialize the selected day's entries.
                           final entries = JournalService.entriesForDay(
                             _selectedDay,
                           );
-                          JournalEntryModel? quote;
-                          for (final e in entries) {
-                            if (e.isQuote) {
-                              quote = e;
-                              break;
-                            }
-                          }
                           final feed = _buildJournalFeed(entries);
                           final primary = theme.primaryColor;
                           _pinToLatestIfNeeded(feed.length);
@@ -460,29 +530,47 @@ class _JournalModalState extends State<JournalModal> {
                             builder: (context, constraints) {
                               return Column(
                                 children: [
-                                  if (quote != null)
-                                    // Cap quote height when the keyboard shrinks
-                                    // the sheet so the composer never overflows.
-                                    ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        maxHeight: max(
-                                          64.0,
-                                          constraints.maxHeight * 0.35,
+                                  ListenableBuilder(
+                                    listenable: JournalService
+                                        .pendingQuoteListenable(),
+                                    builder: (context, _) {
+                                      final quote =
+                                          JournalService.dailyQuoteFor(
+                                            _selectedDay,
+                                          );
+                                      if (quote == null) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      // Cap quote height when the keyboard
+                                      // shrinks the sheet so the composer
+                                      // never overflows.
+                                      return ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxHeight: max(
+                                            48.0,
+                                            constraints.maxHeight * 0.35,
+                                          ),
                                         ),
-                                      ),
-                                      child: SingleChildScrollView(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          AppUiSizes.lg,
-                                          AppUiSizes.md,
-                                          AppUiSizes.lg,
-                                          0,
+                                        child: SingleChildScrollView(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            AppUiSizes.lg,
+                                            AppUiSizes.md,
+                                            AppUiSizes.lg,
+                                            0,
+                                          ),
+                                          child: _QuoteCallout(
+                                            key: ValueKey(
+                                              JournalService.dayKey(
+                                                _selectedDay,
+                                              ),
+                                            ),
+                                            entry: quote,
+                                            onCite: () => _citeQuote(quote),
+                                          ),
                                         ),
-                                        child: _QuoteTile(
-                                          entry: quote,
-                                          onCite: () => _citeQuote(quote!),
-                                        ),
-                                      ),
-                                    ),
+                                      );
+                                    },
+                                  ),
                                   Expanded(
                                     child: feed.isEmpty
                                         ? Center(
@@ -550,6 +638,141 @@ class _JournalModalState extends State<JournalModal> {
             onAudioCaptured: _onAudioCaptured,
           ),
       ],
+    );
+  }
+
+  /// "Scroll" view: every day in one reversed list. Offset 0 is the latest
+  /// entry, so it opens at the newest content and older days are prepended
+  /// without any scroll jump. Only a few days are materialized at a time;
+  /// reaching the top sentinel pages in more, and rows build lazily, so a
+  /// huge journal (or one very long day) stays cheap.
+  Widget _buildScrollFeed(ThemeData theme) {
+    final grouped = JournalService.entriesGroupedByDay();
+    final todayKey = JournalService.dayKey(DateTime.now());
+
+    // Days worth showing: anything with real content, plus today.
+    final keys = <String>[
+      for (final e in grouped.entries)
+        if (e.key == todayKey || e.value.any((x) => !x.isQuote)) e.key,
+    ];
+    if (!keys.contains(todayKey)) keys.add(todayKey);
+    keys.sort(); // yyyy-MM-dd sorts chronologically
+
+    final shown = min(_visibleDays, keys.length);
+    final visibleKeys = keys.sublist(keys.length - shown);
+    final hasMore = shown < keys.length;
+
+    // Oldest → newest; the list is reversed so index 0 renders at the bottom.
+    final rows = <_ScrollRow>[];
+    for (final key in visibleKeys) {
+      final day = DateTime.parse(key);
+      final dayEntries = grouped[key] ?? const <JournalEntryModel>[];
+      rows.add(_ScrollDayHeader(day, isToday: key == todayKey));
+      for (final e in dayEntries) {
+        if (e.isQuote) {
+          rows.add(_ScrollQuoteRow(e));
+          break;
+        }
+      }
+      final feed = _buildJournalFeed(dayEntries);
+      if (feed.isEmpty) {
+        rows.add(const _ScrollEmptyRow());
+      } else {
+        for (final item in feed) {
+          rows.add(_ScrollFeedRow(item));
+        }
+      }
+    }
+
+    final primary = theme.primaryColor;
+    return ListView.builder(
+      key: const ValueKey('journal-scroll-feed'),
+      controller: _feedController,
+      reverse: true,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppUiSizes.lg,
+        AppUiSizes.md,
+        AppUiSizes.lg,
+        AppUiSizes.md,
+      ),
+      // +1: sentinel at the very top (last index of a reversed list).
+      itemCount: rows.length + 1,
+      itemBuilder: (context, index) {
+        if (index == rows.length) {
+          if (hasMore) {
+            _loadMoreDays();
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppUiSizes.md),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            );
+          }
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppUiSizes.md),
+            child: Center(
+              child: Text(
+                'Beginning of your journal',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColorPalette.grey700,
+                ),
+              ),
+            ),
+          );
+        }
+
+        final row = rows[rows.length - 1 - index];
+        final Widget child = switch (row) {
+          _ScrollDayHeader(:final day, :final isToday) => Padding(
+            padding: const EdgeInsets.only(top: AppUiSizes.sm),
+            child: Row(
+              children: [
+                Text(
+                  isToday ? 'Today · ${_formatDate(day)}' : _formatDate(day),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AppColorPalette.grey700,
+                  ),
+                ),
+                const SizedBox(width: AppUiSizes.sm),
+                Expanded(
+                  child: Divider(
+                    height: 1,
+                    color: theme.dividerColor.withValues(alpha: 0.6),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _ScrollQuoteRow(:final quote) => _QuoteTile(
+            entry: quote,
+            onCite: () => _citeQuote(quote),
+          ),
+          _ScrollFeedRow(:final item) => _FeedItemView(
+            item: item,
+            primary: primary,
+          ),
+          _ScrollEmptyRow() => Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppUiSizes.sm),
+            child: Text(
+              'Nothing yet today.\nWrite, record, or snap something.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColorPalette.grey700,
+                height: 1.4,
+              ),
+            ),
+          ),
+        };
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppUiSizes.md),
+          child: child,
+        );
+      },
     );
   }
 
@@ -687,6 +910,32 @@ sealed class _FeedItem {
   const _FeedItem();
 }
 
+/// One row of the "Scroll" journal view.
+sealed class _ScrollRow {
+  const _ScrollRow();
+}
+
+class _ScrollDayHeader extends _ScrollRow {
+  final DateTime day;
+  final bool isToday;
+  const _ScrollDayHeader(this.day, {required this.isToday});
+}
+
+class _ScrollQuoteRow extends _ScrollRow {
+  final JournalEntryModel quote;
+  const _ScrollQuoteRow(this.quote);
+}
+
+class _ScrollFeedRow extends _ScrollRow {
+  final _FeedItem item;
+  const _ScrollFeedRow(this.item);
+}
+
+/// Shown for a day with only a quote / nothing yet (today).
+class _ScrollEmptyRow extends _ScrollRow {
+  const _ScrollEmptyRow();
+}
+
 class _FeedLoose extends _FeedItem {
   final JournalEntryModel entry;
   const _FeedLoose(this.entry);
@@ -783,17 +1032,60 @@ class _JournalContentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Widget tile;
     if (entry.isAudio) {
-      return _AudioTile(
+      tile = _AudioTile(
         path: entry.mediaPath ?? '',
         durationMs: entry.durationMs,
       );
+    } else if (entry.isImage) {
+      tile = _ImageTile(path: entry.mediaPath ?? '');
+    } else {
+      tile = _TextTile(entry: entry);
     }
-    if (entry.isImage) {
-      return _ImageTile(path: entry.mediaPath ?? '');
-    }
-    return _TextTile(entry: entry);
+    if (!JournalService.isSharedWithFriends(entry)) return tile;
+
+    final published = JournalService.isPublished(entry);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: tile),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, top: 2),
+          child: Tooltip(
+            message: published
+                ? 'Shared with friends'
+                : 'Will be shared with friends when online',
+            child: Icon(
+              published ? Icons.people_alt_outlined : Icons.cloud_upload_outlined,
+              size: 14,
+              color: AppColorPalette.grey700,
+            ),
+          ),
+        ),
+      ],
+    );
   }
+}
+
+/// Journal media tiles for content that isn't a local journal entry (e.g. a
+/// friend's shared photo/clip downloaded to a cache file).
+class JournalImageTile extends StatelessWidget {
+  final String path;
+  const JournalImageTile({super.key, required this.path});
+
+  @override
+  Widget build(BuildContext context) => _ImageTile(path: path);
+}
+
+class JournalAudioTile extends StatelessWidget {
+  final String path;
+  final int? durationMs;
+  const JournalAudioTile({super.key, required this.path, this.durationMs});
+
+  @override
+  Widget build(BuildContext context) =>
+      _AudioTile(path: path, durationMs: durationMs);
 }
 
 class _ComposerBar extends StatefulWidget {
@@ -1116,11 +1408,69 @@ class _JournalMicButtonState extends State<_JournalMicButton>
   }
 }
 
-class _QuoteTile extends StatelessWidget {
+/// The daily quote, collapsed by default to a small pink callout with just
+/// the quote icon; tapping it reveals the full [_QuoteTile].
+class _QuoteCallout extends StatefulWidget {
   final JournalEntryModel entry;
   final VoidCallback onCite;
 
-  const _QuoteTile({required this.entry, required this.onCite});
+  const _QuoteCallout({super.key, required this.entry, required this.onCite});
+
+  @override
+  State<_QuoteCallout> createState() => _QuoteCalloutState();
+}
+
+class _QuoteCalloutState extends State<_QuoteCallout> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppColorPalette.error;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topLeft,
+      child: _expanded
+          ? _QuoteTile(
+              entry: widget.entry,
+              onCite: widget.onCite,
+              onCollapse: () => setState(() => _expanded = false),
+            )
+          : Align(
+              alignment: Alignment.centerLeft,
+              child: Tooltip(
+                message: 'Today\'s quote',
+                child: Material(
+                  color: const Color(0xFFFFE4EC),
+                  borderRadius: BorderRadius.circular(AppUiSizes.radiusMd),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppUiSizes.radiusMd),
+                    onTap: () => setState(() => _expanded = true),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppUiSizes.md,
+                        vertical: 6,
+                      ),
+                      child: Icon(
+                        Icons.format_quote_rounded,
+                        size: 20,
+                        color: accent.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+class _QuoteTile extends StatelessWidget {
+  final JournalEntryModel entry;
+  final VoidCallback onCite;
+  final VoidCallback? onCollapse;
+
+  const _QuoteTile({required this.entry, required this.onCite, this.onCollapse});
 
   Future<void> _randomize(BuildContext context) async {
     final day = entry.createdAt;
@@ -1265,6 +1615,15 @@ class _QuoteTile extends StatelessWidget {
                   child: Icon(Icons.casino_outlined, size: 18, color: accent),
                 ),
               ),
+              if (onCollapse != null)
+                InkWell(
+                  borderRadius: BorderRadius.circular(AppUiSizes.radiusSm),
+                  onTap: onCollapse,
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(Icons.expand_less, size: 18, color: accent),
+                  ),
+                ),
             ],
           ),
         ),

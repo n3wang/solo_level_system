@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'dart:io';
 import '../models/motivational_card_model.dart';
+import 'image_utils.dart';
 
 class MotivationalCardService {
   static const String _boxName = 'motivationalCards';
@@ -134,6 +135,8 @@ class MotivationalCardService {
 
     if (pickedFile == null) return null;
 
+    // Camera shots are also kept in the phone gallery.
+    await saveImageToGallery(pickedFile.path);
     return await _saveImage(pickedFile.path);
   }
 

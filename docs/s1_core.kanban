@@ -5,6 +5,29 @@
       "title": "Backlog [move n sprint]",
       "cards": [
         {
+          "id": "f783882b-bb25-48d9-b7c5-d8eb1eb2bde7",
+          "listId": "1a85af95-8733-4f4a-9df3-94e7d1bddb67",
+          "title": "Dungeon Crawler Core Game",
+          "description": "",
+          "labels": [],
+          "checkboxes": [],
+          "comments": [
+            {
+              "id": "aa33ba33-47ac-4f7d-b588-d45db00029ad",
+              "comment": "Lets make the game where feeds the markdown for the crawl. Of events random events to happen, then  lets make the majority a difference grabber, and even steal the monsters from the undernauts."
+            }
+          ]
+        },
+        {
+          "id": "01e685b2-8aec-4463-997b-3ef4099ce64d",
+          "listId": "1a85af95-8733-4f4a-9df3-94e7d1bddb67",
+          "title": "Chrome Extension",
+          "description": "",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
           "id": "e2eb75c4-1ad5-4730-a6cd-aebe64352f6a",
           "listId": "1a85af95-8733-4f4a-9df3-94e7d1bddb67",
           "title": "Building chrome extension more than anything for the pomodoro Tracking Situation",
@@ -30,6 +53,24 @@
           "labels": [],
           "checkboxes": [],
           "comments": []
+        },
+        {
+          "id": "4bf5d7f5-cdf4-463d-95ee-54fbe0264e82",
+          "listId": "1a85af95-8733-4f4a-9df3-94e7d1bddb67",
+          "title": "Bushcraft First AID Add",
+          "description": "",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "62b2e987-0c06-4efd-b889-1e598d441f0c",
+          "listId": "1a85af95-8733-4f4a-9df3-94e7d1bddb67",
+          "title": "Architecture Add",
+          "description": "",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
         }
       ]
     },
@@ -37,15 +78,6 @@
       "id": "b3dd71b0-e835-4e17-a02b-d82c10654709",
       "title": "To Do",
       "cards": [
-        {
-          "id": "01e685b2-8aec-4463-997b-3ef4099ce64d",
-          "listId": "b3dd71b0-e835-4e17-a02b-d82c10654709",
-          "title": "Chrome Extension",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
         {
           "id": "f1d9bc53-96d5-4f9b-9e86-536aeee5fb3f",
           "listId": "b3dd71b0-e835-4e17-a02b-d82c10654709",
@@ -60,7 +92,7 @@
             },
             {
               "id": "09bb8b4d-3b4a-42d0-b9b4-a71bd274129d",
-              "title": "Add zombies and fighting motivation packs for workout (unlockeable)",
+              "title": "Add zombies and fighting motivation packs for workout (unlockeable) -> Survival Situations of Manly etc",
               "checked": false
             },
             {
@@ -70,7 +102,7 @@
             },
             {
               "id": "d2431584-d7ec-4bd6-876d-bb0d246474bc",
-              "title": "Create Castle in the Sky Room",
+              "title": "Create Castle in the Sky Room -> Codex Inspired Book",
               "checked": false
             },
             {
@@ -96,71 +128,10 @@
           "comments": []
         },
         {
-          "id": "ca5eabb0-b10f-4720-a86c-43c10f1b9ffb",
-          "listId": "b3dd71b0-e835-4e17-a02b-d82c10654709",
-          "title": "Allies mechanics",
-          "description": "",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "9e20df80-28fe-44c3-a71c-cb6eaee1c0b5",
-              "title": "Make the Snack as conversations (another clone) as talking  from ally",
-              "checked": false
-            },
-            {
-              "id": "ea364646-cc6e-4e97-918d-47535b889faf",
-              "title": "Mkae the allies also randomnly increase their skill",
-              "checked": false
-            }
-          ],
-          "comments": []
-        },
-        {
-          "id": "f783882b-bb25-48d9-b7c5-d8eb1eb2bde7",
-          "listId": "b3dd71b0-e835-4e17-a02b-d82c10654709",
-          "title": "Dungeon Crawler Core Game",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": [
-            {
-              "id": "aa33ba33-47ac-4f7d-b588-d45db00029ad",
-              "comment": "Lets make the game where feeds the markdown for the crawl. Of events random events to happen, then  lets make the majority a difference grabber, and even steal the monsters from the undernauts."
-            }
-          ]
-        },
-        {
-          "id": "ba13d195-1b63-4332-9a00-9758e936db01",
-          "listId": "b3dd71b0-e835-4e17-a02b-d82c10654709",
-          "title": "Make the \"journal\" something u can access.",
-          "description": "During workouts and during pomodoros",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "4bf5d7f5-cdf4-463d-95ee-54fbe0264e82",
-          "listId": "b3dd71b0-e835-4e17-a02b-d82c10654709",
-          "title": "Bushcraft First AID Add",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "62b2e987-0c06-4efd-b889-1e598d441f0c",
-          "listId": "b3dd71b0-e835-4e17-a02b-d82c10654709",
-          "title": "Architecture Add",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
           "id": "06106063-3297-41ed-bba1-2624d65e8440",
           "listId": "b3dd71b0-e835-4e17-a02b-d82c10654709",
           "title": "Do the motivation compilation",
-          "description": "",
+          "description": "At start of the excercise can have the motivation compilation as well",
           "labels": [],
           "checkboxes": [],
           "comments": []
@@ -181,12 +152,23 @@
       "title": "Doing",
       "cards": [
         {
-          "id": "948dc2df-4d1b-4955-8ce2-4af0a9ac65cf",
+          "id": "ba13d195-1b63-4332-9a00-9758e936db01",
           "listId": "125bd6ab-d32d-460e-9159-9c34b027ef62",
-          "title": "Add the 50 states and countries locations + capitals",
-          "description": "Means also having the images of the states and countires pack\n",
+          "title": "Better journalling system",
+          "description": "During workouts and during pomodoros. This is ok, but the important thing is that they are synced. \n\nIs time we sync the workout journalism system online. ",
           "labels": [],
-          "checkboxes": [],
+          "checkboxes": [
+            {
+              "id": "489686ca-2d98-4cc1-84d4-d34d58886794",
+              "title": "Sync online",
+              "checked": true
+            },
+            {
+              "id": "cfa602dd-f3c3-4e86-954a-48f5ec2f97d5",
+              "title": "Have a local system",
+              "checked": true
+            }
+          ],
           "comments": []
         }
       ]
@@ -196,553 +178,22 @@
       "title": "Done",
       "cards": [
         {
-          "id": "66e5b877-48cf-44aa-8ffe-e8d11cdc38ff",
+          "id": "f1cd6349-04df-4c5b-9ca2-7a4e8da4d46b",
           "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Journal + Rewards Revision",
+          "title": "Excercises with the System With failure added",
           "description": "",
           "labels": [],
           "checkboxes": [],
           "comments": []
         },
         {
-          "id": "641883aa-e179-4abc-a590-0c61fad393cc",
+          "id": "6a6d12f6-bfe9-498b-8c8a-7b5390150602",
           "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "have an almbum manager on the configurations to toggle which musics to allow and which not ot.",
+          "title": "Make the workouts autosave",
           "description": "",
           "labels": [],
           "checkboxes": [],
           "comments": []
-        },
-        {
-          "id": "66605315-e738-4540-a0ae-7344e7a012f3",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Have the option to cleanroom/workout after break session.",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "13649a77-fc33-4d2b-83b9-ac3fd0428d3a",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Adding Image LF 100",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "8025a567-f098-4a40-8aea-11368c70b4fa",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Maps Game - Simple cards gamification and implementation",
-          "description": "This is a geo + time game.\ntime wise remember where was the last setted time for x action.\n\nMake the map game either pick map, or pick year.\n\nIf it is picking year, then show on the map \n\n",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "087a3659-c126-4e9c-a079-5818f480fa64",
-              "title": "Ensure existent models can support geo + year game",
-              "checked": true
-            },
-            {
-              "id": "b0b80792-b1d9-4f1b-88e9-c8cc02fd647c",
-              "title": "Build the base game using that idea",
-              "checked": true
-            },
-            {
-              "id": "60b7b9fb-b631-4533-b115-6ec391d27db6",
-              "title": "Add the flowers mapping",
-              "checked": true
-            },
-            {
-              "id": "8b033679-b131-450f-af0d-b0d0a764bae3",
-              "title": "Add the Birds mapping",
-              "checked": true
-            },
-            {
-              "id": "549356fb-1f19-437e-88ee-8e11a675759c",
-              "title": "Mpa the cards catalog properly to the place and year",
-              "checked": true
-            },
-            {
-              "id": "4e321df1-64e3-46db-84ad-bf0542cad7ea",
-              "title": "Great art explained",
-              "checked": true
-            }
-          ],
-          "comments": []
-        },
-        {
-          "id": "20f34882-5aed-44b4-bd5f-892c781b67e2",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Workout screen update",
-          "description": "",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "8f7740d9-9e4f-4660-8675-b0e31c668587",
-              "title": "This has to work on individual as well",
-              "checked": true
-            },
-            {
-              "id": "7153f5d0-9f8f-4328-b3dd-736cd2b919a0",
-              "title": "Have the journal implementation",
-              "checked": true
-            }
-          ],
-          "comments": []
-        },
-        {
-          "id": "ab656fb3-f38b-4eb8-ad58-553c60181105",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Bushcraft Add",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "a5e80319-8b7f-48d2-93dc-8776cebbda72",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Treelore Add",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "199bbc91-7c98-4749-81bf-cc32e52e3155",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Great Thinkers Add",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "7d0cf13e-a884-409a-b309-d7cb5d76da3f",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Great thinkers ADD",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "c6ba395e-3fb8-43a1-8281-30373cf4a3fa",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Stripped Bare The Art of Animal Add",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "0c0ed0da-07e7-4b52-b42c-36f200957e85",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Journal + Rewards Revision",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "01e685b2-8aec-4463-997b-3ef4099ce64d",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Chrome Extension",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "93bca62b-4887-44c0-9c76-af5f74de96e0",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Solving the accent issues",
-          "description": "On dark mode I cant see what I am clicking. Also why does accent setting nt actually reflect on the aplication? Why the my rewards when tab is selected is purple and not my selected accent color on settings? Do I need to restart teh application to see this accent color changes?",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "f783882b-bb25-48d9-b7c5-d8eb1eb2bde7",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Dungeon Crawler Core Game",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": [
-            {
-              "id": "aa33ba33-47ac-4f7d-b588-d45db00029ad",
-              "comment": "Lets make the game where feeds the markdown for the crawl. Of events random events to happen, then  lets make the majority a difference grabber, and even steal the monsters from the undernauts."
-            }
-          ]
-        },
-        {
-          "id": "5d3e0edb-8d9d-4f59-a3c8-ba3a5bed089c",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Pressing in the routine, focusing and saving",
-          "description": "Pressing in the routine  workout button selection doesnt open the routine screen with the workouts. It should open that list  where can open the screen to continue the workout",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "46836d27-e487-444d-aeb5-5118c197a398",
-              "title": "Animate the 7 mins workout using the irasutoya style ",
-              "checked": false
-            },
-            {
-              "id": "d69d2d19-f594-4eb5-a2e2-93e73a7c1a37",
-              "title": "Creating icons for common excercises",
-              "checked": false
-            }
-          ],
-          "comments": []
-        },
-        {
-          "id": "c6ba395e-3fb8-43a1-8281-30373cf4a3fa",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Stripped Bare The Art of Animal Add",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "26b305e6-64e3-461c-805f-75c81987c4b4",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Long hold on audio to have a selector of what song audio to play.",
-          "description": "Long hold on audio to have a selector of what song audio to play. The selectable options should be depending on the room  or all. Have search filter textbox for selecting which audio. \nMake the display from a modal",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "53097caf-e235-4d54-9340-dc5b0e77ff53",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Improve visuals for audio recording",
-          "description": "",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "56a9fd0b-e3ed-423f-99d0-b15656e294f4",
-              "title": "aniamtion of the voice in the opacity and color of the mic button to react based on the pitch and volume of the recording",
-              "checked": true
-            }
-          ],
-          "comments": []
-        },
-        {
-          "id": "6f0953d6-e1b0-4bdc-9766-8f38132c4c9f",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "7 minutes workout screen",
-          "description": "Create a 7 minutes workout support screen for where it follows the popular workout which is mostly time based. Reuse the visuals and components from the pomodoro screens as you should pause and continue playing the workout. have some sound playing \n\n🕖 7-Minute Workout Routine Script\n\nIntro (10 sec)\nWarm up lightly — march in place, roll your shoulders, and get ready.\nEach move lasts 30 seconds, 10 seconds to transition.\n\n1️⃣ Jumping Jacks – 30 sec\n\nFull-body warm-up. Jump feet out and in while swinging arms overhead.\nTransition – 10 sec\n\n2️⃣ Wall Sit – 30 sec\n\nBack against the wall, knees at 90°, hold strong, core tight.\nTransition – 10 sec\n\n3️⃣ Push-Ups – 30 sec\n\nLower chest toward the floor, keep your body straight, press up.\nModify on knees if needed.\nTransition – 10 sec\n\n4️⃣ Ab Crunch – 30 sec\n\nLie back, knees bent, curl shoulders up, reach toward knees.\nEngage abs, don’t pull on your neck.\nTransition – 10 sec\n\n5️⃣ Step-Ups – 30 sec\n\nStep onto a sturdy chair or bench, switch legs each time.\nKeep chest up, drive through the heel.\nTransition – 10 sec\n\n6️⃣ Squats – 30 sec\n\nFeet shoulder-width apart, hips back like sitting, stand tall.\nKeep knees behind toes.\nTransition – 10 sec\n\n7️⃣ Triceps Dips (on Chair) – 30 sec\n\nHands on chair edge, lower elbows to 90°, press up.\nFor challenge, lift one leg.\nTransition – 10 sec\n\n8️⃣ Plank – 30 sec\n\nElbows under shoulders, body straight from head to heels.\nTighten your core.\nTransition – 10 sec\n\n9️⃣ High Knees – 30 sec\n\nRun in place, lift knees high to waist level, pump arms fast.\nTransition – 10 sec\n\n🔟 Lunges – 30 sec\n\nAlternate legs, step forward, both knees 90°, push back to stand.\nTransition – 10 sec\n\n11️⃣ Push-Up + Rotation – 30 sec\n\nDo one push-up, rotate to side plank, reach arm up, alternate sides.\nTransition – 10 sec\n\n12️⃣ Side Plank – 15 sec each side\n\nElbow under shoulder, lift hips, body straight. Switch sides halfway.\n\n\n\n",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "fa6f29db-2b13-482e-b4cc-f9344225dd9b",
-              "title": "impemetation",
-              "checked": true
-            },
-            {
-              "id": "6a3c46d2-840d-4200-8f14-bc50107f47d5",
-              "title": "Test for a couple days ",
-              "checked": true
-            },
-            {
-              "id": "bdd3e33f-ff14-4184-b286-ce893b5477b3",
-              "title": "Solve pause note owkring",
-              "checked": true
-            }
-          ],
-          "comments": []
-        },
-        {
-          "id": "7e766963-26d6-4c9a-bb54-66839a0395f1",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Research afk games",
-          "description": "",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "b1e23c9c-b9e6-43ed-9f3e-33eb005ee96f",
-              "title": "play one",
-              "checked": true
-            },
-            {
-              "id": "0e84dc96-c33f-4981-98ff-c52e797037c9",
-              "title": "Install a couple to think of ideas",
-              "checked": true
-            },
-            {
-              "id": "9ab927d5-2ced-4c2c-8fe9-05175ac15943",
-              "title": "Write something",
-              "checked": true
-            }
-          ],
-          "comments": []
-        },
-        {
-          "id": "2ed35de0-f545-4258-8d3c-8f9bed66422d",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Lunch - Travel List",
-          "description": "When going to eat etc, you stop the pomodoro. The idea is that when stopping there should be a button saying going to take a long break? and something to put in the background. this could be things such as a mit playslit or even naruto. Would help you just place the links and automatically fetch the header of that link if possible (attempt) and use that as the title. \n",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "363086b8-180a-4333-86ee-9c155fb68986",
-              "title": "Design how this looks like",
-              "checked": true
-            },
-            {
-              "id": "82235fa1-ce1d-4a33-a147-c870b04c6284",
-              "title": "also allow for habits like doing flexiones antes de comer as thank ou",
-              "checked": true
-            },
-            {
-              "id": "5b6c4e04-e0cc-4e0f-ad51-003250b6ff32",
-              "title": "maybe just generic notes for that?",
-              "checked": true
-            }
-          ],
-          "comments": []
-        },
-        {
-          "id": "91dd0a36-c431-4123-bf4c-9e09c9d007de",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Improve the musics",
-          "description": "Search for youtube and add more musics based on the schedule. of musics. Open for copyright\n\nCreated and added the following on the lofis, as well as its correpodning album images. \n\nalmbums gifs per each 90s jap, ghost, lab, like_a_dog\n\nCreate the proper rooms to have tby each and integrate their music regex search to identify what I am refering to. whitelist in yaml files configs to have these assets\n\nThey are listed like like_a_dog_1, like_a_dog_2 which would be for the room of like a dog have those audios and have those gifs or pngs in\n\nDo not allow for empty almbum images associate with a random one of those gifs of that collection.",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "0305ff9e-db03-46a0-9c9f-1e3376dd764a",
-              "title": "Collect or add 2 or more styles",
-              "checked": true
-            },
-            {
-              "id": "22f12836-c449-4759-949e-b52e211a4e77",
-              "title": "Inspect added styles and setup the moved backgorund",
-              "checked": true
-            },
-            {
-              "id": "745a19a1-accf-468e-be9e-0705959ba355",
-              "title": "Having some animated gifs on them",
-              "checked": false
-            },
-            {
-              "id": "a547b98e-5556-4fdf-b07b-ff8f5f6d5d62",
-              "title": "Edit music tracks (from the downloads)",
-              "checked": true
-            },
-            {
-              "id": "11a6adf5-6df1-4720-a70f-a3c16fed726a",
-              "title": "Not changing on pause",
-              "checked": true
-            },
-            {
-              "id": "6cf93d47-cf8e-45c2-9886-32edc836228c",
-              "title": "Not looping music behaviour please",
-              "checked": true
-            },
-            {
-              "id": "c02c1037-45d2-4b44-a704-69e9226b5bbb",
-              "title": "fix the slicer in mobile vs desktop reasons",
-              "checked": true
-            },
-            {
-              "id": "405e97b2-4c26-4a56-a007-ea71bafff0f2",
-              "title": "Check why some audios albusm have n images",
-              "checked": true
-            },
-            {
-              "id": "3a675fcb-e070-42e8-880d-dc9015cb05eb",
-              "title": "Is the last version also breaking?",
-              "checked": true
-            }
-          ],
-          "comments": []
-        },
-        {
-          "id": "ac5b784b-6bcf-4275-b83d-eb95da82b7ba",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Large refactor of workout",
-          "description": "Refactor the workout screen so that only has threee tabs\n\nThe Sets tab\nHas the lists of workoutrows, and 6 sub tabs auto recomending automatically then 5 sets that work like tags to filter that sets workout tile.\n\n",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "c4313efd-592b-4275-b1d1-fc2022904b05",
-              "title": "Redesign Sets",
-              "checked": true
-            },
-            {
-              "id": "b3056a10-f492-4895-8f15-0733261b0ee7",
-              "title": "Redesign  Motivation -> due in anothe card",
-              "checked": true
-            },
-            {
-              "id": "e56ccda5-03f3-478e-ba5f-e4744dae6cdf",
-              "title": " Redesign  Timed -> due in another card",
-              "checked": true
-            },
-            {
-              "id": "7890ae4b-f7c4-4746-8ca7-6e5bf98aa35e",
-              "title": "Add both the default workout sessions and icons",
-              "checked": true
-            },
-            {
-              "id": "d1b32351-8c69-4af4-9e25-037263e2ad98",
-              "title": "Use the provided icons for the workout icons that can select aside of from acamera",
-              "checked": true
-            },
-            {
-              "id": "81df03b0-0404-4e0f-b312-350ded900f9c",
-              "title": "Have a previous days workout screen",
-              "checked": true
-            },
-            {
-              "id": "4ec828cd-1221-40f2-8153-f44acc03ef9a",
-              "title": "Save the completed workout onfiguratins",
-              "checked": true
-            },
-            {
-              "id": "9fc82ea8-c6fe-4cf2-aef8-de039875e8e5",
-              "title": "Workout screen list refinement",
-              "checked": true
-            },
-            {
-              "id": "5611ab2a-2f7e-4e68-8e7c-f6b9d3570721",
-              "title": "have different measure types",
-              "checked": true
-            },
-            {
-              "id": "acf10b78-6e1d-4b61-a43d-9e95cf813ccc",
-              "title": "change the default color palette into different grey colors, store the current palette as another palette",
-              "checked": true
-            },
-            {
-              "id": "41301d63-ae3c-471d-86be-835882b7a5e0",
-              "title": "quote and rewards systesm",
-              "checked": true
-            },
-            {
-              "id": "42862d15-f16e-474a-847c-e37a2846fc58",
-              "title": "fix mobile 7 minutes workout?",
-              "checked": true
-            }
-          ],
-          "comments": [
-            {
-              "id": "d0efe1cc-9291-4a75-9bc0-2c78f345cc01",
-              "comment": "Redesigning motivation screen. Think about which are the options ansd usage as well as online insspirations as wella s in wchih is the hok that should be used. "
-            }
-          ]
-        },
-        {
-          "id": "2aeadd31-6b27-4cd5-8431-e77e3f7a8d38",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Create the Room Management Screen",
-          "description": "",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "7aaf1611-2616-4f2c-b1d2-86652146e12f",
-              "title": "Add more base visuals for each",
-              "checked": true
-            },
-            {
-              "id": "7e4e58fa-ff37-498d-8c7e-be080891f775",
-              "title": "Allow for stopping audio when doing the doemo. (also make cap it inot 20 seconds on preview play",
-              "checked": true
-            },
-            {
-              "id": "6d11b041-a52b-4b63-9770-fa0475c42d5c",
-              "title": "Only have 3 setted up volume levels, which will be multiplying the base volume x1 x2 x3",
-              "checked": true
-            },
-            {
-              "id": "846c9e8b-69ef-4256-bd8c-7c1eb113b2a2",
-              "title": "when clicking on the modal opened for the room alow for having a pencil icon on the top right corner to edit the basic info of the room . Have title, description, and a list of potential phrases (this is a list of string) important as if available can every so often show the phrases on the pomodoro when it is running. ",
-              "checked": true
-            },
-            {
-              "id": "f7a058f5-b347-4ec8-8b77-a309fba89190",
-              "title": "Improve the cards organization to be more like in the image. There in the left have as a square since it will alawys have sqarish ratio the square thing and then on the right the title, and the different phrases. (remove the tap for room details)",
-              "checked": true
-            },
-            {
-              "id": "bdc5c423-4cc2-4020-8d61-a2409c1ea6d9",
-              "title": "Do something similar to the visuals part have on the right side the amount of visuals count. and then also have an empty visual box jus so that works in a similar way to adding a visual (add button ) ",
-              "checked": true
-            },
-            {
-              "id": "36e637ed-8699-475a-b3f4-ca928e14519c",
-              "title": "Topped audio to 20 seconds",
-              "checked": true
-            },
-            {
-              "id": "9bd55507-033a-4283-91f8-e2f419afa602",
-              "title": "Make it interactive from the room tab",
-              "checked": true
-            },
-            {
-              "id": "18c67b26-61e8-49af-a98e-43ec83852a40",
-              "title": "I dont think the selected gif speed is actually playing based on the setted up speed. That speed should be saved and when on the pomodoro it should play at that speed.. also make the gif playback speed buttons smaller size. ",
-              "checked": true
-            },
-            {
-              "id": "8748976b-0469-429e-b3e2-0f7b0e5fce51",
-              "title": "Do not have close and save speed buttons tapping out of the modal should auatomatically save that last cnfigured speed (if it is a gif)",
-              "checked": true
-            }
-          ],
-          "comments": [
-            {
-              "id": "e78ecf43-e664-44b4-97e7-e2b4a34d46a9",
-              "comment": "when clicking on the modal opened for the room alow for having a pencil icon on the top right corner to edit the basic info of the room . Have title, description, and a list of potential phrases (this is a list of string) important as if available can every so often show the phrases on the pomodoro when it is running. "
-            }
-          ]
-        },
-        {
-          "id": "71281cfe-47d6-46c9-9ce2-3a23a2eddb8a",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Rewards overhaul",
-          "description": "",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "af9a53fb-1333-4af0-bdda-5867061a3208",
-          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-          "title": "Project Screen refactor and habits and model schemas",
-          "description": "",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "b31fd23e-d1fd-4ff4-b5c8-dfa4b15fbb91",
-              "title": "Make general workout screen with only 3 tabs screen for workout",
-              "checked": true
-            },
-            {
-              "id": "15da03d0-0e3a-4037-a266-319f2bc81408",
-              "title": "Refactor to simplify the exercise creation screen",
-              "checked": true
-            },
-            {
-              "id": "ff175111-298e-4f42-b041-5e6bf1f97a93",
-              "title": "Create a yml with the predefined workouts (already existing)",
-              "checked": true
-            },
-            {
-              "id": "dd12a13a-4af2-44e5-a02b-85f31dba3cfc",
-              "title": "Create a sample list 1 and list 2",
-              "checked": true
-            }
-          ],
-          "comments": [
-            {
-              "id": "501d9c2f-aaac-4237-83ad-d87daab50e67",
-              "comment": "Creat the icons for the following workouts\n\nSquat (back squat / front squat)\nDeadlift (conventional / Romanian)\nBench press\nOverhead press (shoulder press)\nPull-ups / Chin-ups\nBarbell row\nLat pulldown\nLeg press\nDumbbell bench press\n\nDumbbell shoulder press\nBicep curls (barbell or dumbbell)\nTricep pushdowns\nChest fly (machine or dumbbell)\nLeg curl (hamstrings)\nLeg extension (quadriceps)\nPlank\nHanging leg raises\nRussian twists\nTreadmill running or walking\nStationary bike / spin bike\n"
-            }
-          ]
         }
       ]
     }
@@ -942,6 +393,584 @@
         "labels": [],
         "checkboxes": [],
         "comments": []
+      },
+      {
+        "id": "ca5eabb0-b10f-4720-a86c-43c10f1b9ffb",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Allies mechanics",
+        "description": "",
+        "labels": [],
+        "checkboxes": [
+          {
+            "id": "9e20df80-28fe-44c3-a71c-cb6eaee1c0b5",
+            "title": "Make the Snack as conversations (another clone) as talking  from ally",
+            "checked": false
+          },
+          {
+            "id": "ea364646-cc6e-4e97-918d-47535b889faf",
+            "title": "Mkae the allies also randomnly increase their skill",
+            "checked": false
+          }
+        ],
+        "comments": []
+      },
+      {
+        "id": "948dc2df-4d1b-4955-8ce2-4af0a9ac65cf",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Add the 50 states and countries locations + capitals",
+        "description": "Means also having the images of the states and countires pack\n",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "66e5b877-48cf-44aa-8ffe-e8d11cdc38ff",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Journal + Rewards Revision",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "641883aa-e179-4abc-a590-0c61fad393cc",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "have an almbum manager on the configurations to toggle which musics to allow and which not ot.",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "66605315-e738-4540-a0ae-7344e7a012f3",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Have the option to cleanroom/workout after break session.",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "13649a77-fc33-4d2b-83b9-ac3fd0428d3a",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Adding Image LF 100",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "8025a567-f098-4a40-8aea-11368c70b4fa",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Maps Game - Simple cards gamification and implementation",
+        "description": "This is a geo + time game.\ntime wise remember where was the last setted time for x action.\n\nMake the map game either pick map, or pick year.\n\nIf it is picking year, then show on the map \n\n",
+        "labels": [],
+        "checkboxes": [
+          {
+            "id": "087a3659-c126-4e9c-a079-5818f480fa64",
+            "title": "Ensure existent models can support geo + year game",
+            "checked": true
+          },
+          {
+            "id": "b0b80792-b1d9-4f1b-88e9-c8cc02fd647c",
+            "title": "Build the base game using that idea",
+            "checked": true
+          },
+          {
+            "id": "60b7b9fb-b631-4533-b115-6ec391d27db6",
+            "title": "Add the flowers mapping",
+            "checked": true
+          },
+          {
+            "id": "8b033679-b131-450f-af0d-b0d0a764bae3",
+            "title": "Add the Birds mapping",
+            "checked": true
+          },
+          {
+            "id": "549356fb-1f19-437e-88ee-8e11a675759c",
+            "title": "Mpa the cards catalog properly to the place and year",
+            "checked": true
+          },
+          {
+            "id": "4e321df1-64e3-46db-84ad-bf0542cad7ea",
+            "title": "Great art explained",
+            "checked": true
+          }
+        ],
+        "comments": []
+      },
+      {
+        "id": "20f34882-5aed-44b4-bd5f-892c781b67e2",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Workout screen update",
+        "description": "",
+        "labels": [],
+        "checkboxes": [
+          {
+            "id": "8f7740d9-9e4f-4660-8675-b0e31c668587",
+            "title": "This has to work on individual as well",
+            "checked": true
+          },
+          {
+            "id": "7153f5d0-9f8f-4328-b3dd-736cd2b919a0",
+            "title": "Have the journal implementation",
+            "checked": true
+          }
+        ],
+        "comments": []
+      },
+      {
+        "id": "ab656fb3-f38b-4eb8-ad58-553c60181105",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Bushcraft Add",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "a5e80319-8b7f-48d2-93dc-8776cebbda72",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Treelore Add",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "199bbc91-7c98-4749-81bf-cc32e52e3155",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Great Thinkers Add",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "7d0cf13e-a884-409a-b309-d7cb5d76da3f",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Great thinkers ADD",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "c6ba395e-3fb8-43a1-8281-30373cf4a3fa",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Stripped Bare The Art of Animal Add",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "0c0ed0da-07e7-4b52-b42c-36f200957e85",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Journal + Rewards Revision",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "01e685b2-8aec-4463-997b-3ef4099ce64d",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Chrome Extension",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "93bca62b-4887-44c0-9c76-af5f74de96e0",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Solving the accent issues",
+        "description": "On dark mode I cant see what I am clicking. Also why does accent setting nt actually reflect on the aplication? Why the my rewards when tab is selected is purple and not my selected accent color on settings? Do I need to restart teh application to see this accent color changes?",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "f783882b-bb25-48d9-b7c5-d8eb1eb2bde7",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Dungeon Crawler Core Game",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": [
+          {
+            "id": "aa33ba33-47ac-4f7d-b588-d45db00029ad",
+            "comment": "Lets make the game where feeds the markdown for the crawl. Of events random events to happen, then  lets make the majority a difference grabber, and even steal the monsters from the undernauts."
+          }
+        ]
+      },
+      {
+        "id": "5d3e0edb-8d9d-4f59-a3c8-ba3a5bed089c",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Pressing in the routine, focusing and saving",
+        "description": "Pressing in the routine  workout button selection doesnt open the routine screen with the workouts. It should open that list  where can open the screen to continue the workout",
+        "labels": [],
+        "checkboxes": [
+          {
+            "id": "46836d27-e487-444d-aeb5-5118c197a398",
+            "title": "Animate the 7 mins workout using the irasutoya style ",
+            "checked": false
+          },
+          {
+            "id": "d69d2d19-f594-4eb5-a2e2-93e73a7c1a37",
+            "title": "Creating icons for common excercises",
+            "checked": false
+          }
+        ],
+        "comments": []
+      },
+      {
+        "id": "c6ba395e-3fb8-43a1-8281-30373cf4a3fa",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Stripped Bare The Art of Animal Add",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "26b305e6-64e3-461c-805f-75c81987c4b4",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Long hold on audio to have a selector of what song audio to play.",
+        "description": "Long hold on audio to have a selector of what song audio to play. The selectable options should be depending on the room  or all. Have search filter textbox for selecting which audio. \nMake the display from a modal",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "53097caf-e235-4d54-9340-dc5b0e77ff53",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Improve visuals for audio recording",
+        "description": "",
+        "labels": [],
+        "checkboxes": [
+          {
+            "id": "56a9fd0b-e3ed-423f-99d0-b15656e294f4",
+            "title": "aniamtion of the voice in the opacity and color of the mic button to react based on the pitch and volume of the recording",
+            "checked": true
+          }
+        ],
+        "comments": []
+      },
+      {
+        "id": "6f0953d6-e1b0-4bdc-9766-8f38132c4c9f",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "7 minutes workout screen",
+        "description": "Create a 7 minutes workout support screen for where it follows the popular workout which is mostly time based. Reuse the visuals and components from the pomodoro screens as you should pause and continue playing the workout. have some sound playing \n\n🕖 7-Minute Workout Routine Script\n\nIntro (10 sec)\nWarm up lightly — march in place, roll your shoulders, and get ready.\nEach move lasts 30 seconds, 10 seconds to transition.\n\n1️⃣ Jumping Jacks – 30 sec\n\nFull-body warm-up. Jump feet out and in while swinging arms overhead.\nTransition – 10 sec\n\n2️⃣ Wall Sit – 30 sec\n\nBack against the wall, knees at 90°, hold strong, core tight.\nTransition – 10 sec\n\n3️⃣ Push-Ups – 30 sec\n\nLower chest toward the floor, keep your body straight, press up.\nModify on knees if needed.\nTransition – 10 sec\n\n4️⃣ Ab Crunch – 30 sec\n\nLie back, knees bent, curl shoulders up, reach toward knees.\nEngage abs, don’t pull on your neck.\nTransition – 10 sec\n\n5️⃣ Step-Ups – 30 sec\n\nStep onto a sturdy chair or bench, switch legs each time.\nKeep chest up, drive through the heel.\nTransition – 10 sec\n\n6️⃣ Squats – 30 sec\n\nFeet shoulder-width apart, hips back like sitting, stand tall.\nKeep knees behind toes.\nTransition – 10 sec\n\n7️⃣ Triceps Dips (on Chair) – 30 sec\n\nHands on chair edge, lower elbows to 90°, press up.\nFor challenge, lift one leg.\nTransition – 10 sec\n\n8️⃣ Plank – 30 sec\n\nElbows under shoulders, body straight from head to heels.\nTighten your core.\nTransition – 10 sec\n\n9️⃣ High Knees – 30 sec\n\nRun in place, lift knees high to waist level, pump arms fast.\nTransition – 10 sec\n\n🔟 Lunges – 30 sec\n\nAlternate legs, step forward, both knees 90°, push back to stand.\nTransition – 10 sec\n\n11️⃣ Push-Up + Rotation – 30 sec\n\nDo one push-up, rotate to side plank, reach arm up, alternate sides.\nTransition – 10 sec\n\n12️⃣ Side Plank – 15 sec each side\n\nElbow under shoulder, lift hips, body straight. Switch sides halfway.\n\n\n\n",
+        "labels": [],
+        "checkboxes": [
+          {
+            "id": "fa6f29db-2b13-482e-b4cc-f9344225dd9b",
+            "title": "impemetation",
+            "checked": true
+          },
+          {
+            "id": "6a3c46d2-840d-4200-8f14-bc50107f47d5",
+            "title": "Test for a couple days ",
+            "checked": true
+          },
+          {
+            "id": "bdd3e33f-ff14-4184-b286-ce893b5477b3",
+            "title": "Solve pause note owkring",
+            "checked": true
+          }
+        ],
+        "comments": []
+      },
+      {
+        "id": "7e766963-26d6-4c9a-bb54-66839a0395f1",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Research afk games",
+        "description": "",
+        "labels": [],
+        "checkboxes": [
+          {
+            "id": "b1e23c9c-b9e6-43ed-9f3e-33eb005ee96f",
+            "title": "play one",
+            "checked": true
+          },
+          {
+            "id": "0e84dc96-c33f-4981-98ff-c52e797037c9",
+            "title": "Install a couple to think of ideas",
+            "checked": true
+          },
+          {
+            "id": "9ab927d5-2ced-4c2c-8fe9-05175ac15943",
+            "title": "Write something",
+            "checked": true
+          }
+        ],
+        "comments": []
+      },
+      {
+        "id": "2ed35de0-f545-4258-8d3c-8f9bed66422d",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Lunch - Travel List",
+        "description": "When going to eat etc, you stop the pomodoro. The idea is that when stopping there should be a button saying going to take a long break? and something to put in the background. this could be things such as a mit playslit or even naruto. Would help you just place the links and automatically fetch the header of that link if possible (attempt) and use that as the title. \n",
+        "labels": [],
+        "checkboxes": [
+          {
+            "id": "363086b8-180a-4333-86ee-9c155fb68986",
+            "title": "Design how this looks like",
+            "checked": true
+          },
+          {
+            "id": "82235fa1-ce1d-4a33-a147-c870b04c6284",
+            "title": "also allow for habits like doing flexiones antes de comer as thank ou",
+            "checked": true
+          },
+          {
+            "id": "5b6c4e04-e0cc-4e0f-ad51-003250b6ff32",
+            "title": "maybe just generic notes for that?",
+            "checked": true
+          }
+        ],
+        "comments": []
+      },
+      {
+        "id": "91dd0a36-c431-4123-bf4c-9e09c9d007de",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Improve the musics",
+        "description": "Search for youtube and add more musics based on the schedule. of musics. Open for copyright\n\nCreated and added the following on the lofis, as well as its correpodning album images. \n\nalmbums gifs per each 90s jap, ghost, lab, like_a_dog\n\nCreate the proper rooms to have tby each and integrate their music regex search to identify what I am refering to. whitelist in yaml files configs to have these assets\n\nThey are listed like like_a_dog_1, like_a_dog_2 which would be for the room of like a dog have those audios and have those gifs or pngs in\n\nDo not allow for empty almbum images associate with a random one of those gifs of that collection.",
+        "labels": [],
+        "checkboxes": [
+          {
+            "id": "0305ff9e-db03-46a0-9c9f-1e3376dd764a",
+            "title": "Collect or add 2 or more styles",
+            "checked": true
+          },
+          {
+            "id": "22f12836-c449-4759-949e-b52e211a4e77",
+            "title": "Inspect added styles and setup the moved backgorund",
+            "checked": true
+          },
+          {
+            "id": "745a19a1-accf-468e-be9e-0705959ba355",
+            "title": "Having some animated gifs on them",
+            "checked": false
+          },
+          {
+            "id": "a547b98e-5556-4fdf-b07b-ff8f5f6d5d62",
+            "title": "Edit music tracks (from the downloads)",
+            "checked": true
+          },
+          {
+            "id": "11a6adf5-6df1-4720-a70f-a3c16fed726a",
+            "title": "Not changing on pause",
+            "checked": true
+          },
+          {
+            "id": "6cf93d47-cf8e-45c2-9886-32edc836228c",
+            "title": "Not looping music behaviour please",
+            "checked": true
+          },
+          {
+            "id": "c02c1037-45d2-4b44-a704-69e9226b5bbb",
+            "title": "fix the slicer in mobile vs desktop reasons",
+            "checked": true
+          },
+          {
+            "id": "405e97b2-4c26-4a56-a007-ea71bafff0f2",
+            "title": "Check why some audios albusm have n images",
+            "checked": true
+          },
+          {
+            "id": "3a675fcb-e070-42e8-880d-dc9015cb05eb",
+            "title": "Is the last version also breaking?",
+            "checked": true
+          }
+        ],
+        "comments": []
+      },
+      {
+        "id": "ac5b784b-6bcf-4275-b83d-eb95da82b7ba",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Large refactor of workout",
+        "description": "Refactor the workout screen so that only has threee tabs\n\nThe Sets tab\nHas the lists of workoutrows, and 6 sub tabs auto recomending automatically then 5 sets that work like tags to filter that sets workout tile.\n\n",
+        "labels": [],
+        "checkboxes": [
+          {
+            "id": "c4313efd-592b-4275-b1d1-fc2022904b05",
+            "title": "Redesign Sets",
+            "checked": true
+          },
+          {
+            "id": "b3056a10-f492-4895-8f15-0733261b0ee7",
+            "title": "Redesign  Motivation -> due in anothe card",
+            "checked": true
+          },
+          {
+            "id": "e56ccda5-03f3-478e-ba5f-e4744dae6cdf",
+            "title": " Redesign  Timed -> due in another card",
+            "checked": true
+          },
+          {
+            "id": "7890ae4b-f7c4-4746-8ca7-6e5bf98aa35e",
+            "title": "Add both the default workout sessions and icons",
+            "checked": true
+          },
+          {
+            "id": "d1b32351-8c69-4af4-9e25-037263e2ad98",
+            "title": "Use the provided icons for the workout icons that can select aside of from acamera",
+            "checked": true
+          },
+          {
+            "id": "81df03b0-0404-4e0f-b312-350ded900f9c",
+            "title": "Have a previous days workout screen",
+            "checked": true
+          },
+          {
+            "id": "4ec828cd-1221-40f2-8153-f44acc03ef9a",
+            "title": "Save the completed workout onfiguratins",
+            "checked": true
+          },
+          {
+            "id": "9fc82ea8-c6fe-4cf2-aef8-de039875e8e5",
+            "title": "Workout screen list refinement",
+            "checked": true
+          },
+          {
+            "id": "5611ab2a-2f7e-4e68-8e7c-f6b9d3570721",
+            "title": "have different measure types",
+            "checked": true
+          },
+          {
+            "id": "acf10b78-6e1d-4b61-a43d-9e95cf813ccc",
+            "title": "change the default color palette into different grey colors, store the current palette as another palette",
+            "checked": true
+          },
+          {
+            "id": "41301d63-ae3c-471d-86be-835882b7a5e0",
+            "title": "quote and rewards systesm",
+            "checked": true
+          },
+          {
+            "id": "42862d15-f16e-474a-847c-e37a2846fc58",
+            "title": "fix mobile 7 minutes workout?",
+            "checked": true
+          }
+        ],
+        "comments": [
+          {
+            "id": "d0efe1cc-9291-4a75-9bc0-2c78f345cc01",
+            "comment": "Redesigning motivation screen. Think about which are the options ansd usage as well as online insspirations as wella s in wchih is the hok that should be used. "
+          }
+        ]
+      },
+      {
+        "id": "2aeadd31-6b27-4cd5-8431-e77e3f7a8d38",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Create the Room Management Screen",
+        "description": "",
+        "labels": [],
+        "checkboxes": [
+          {
+            "id": "7aaf1611-2616-4f2c-b1d2-86652146e12f",
+            "title": "Add more base visuals for each",
+            "checked": true
+          },
+          {
+            "id": "7e4e58fa-ff37-498d-8c7e-be080891f775",
+            "title": "Allow for stopping audio when doing the doemo. (also make cap it inot 20 seconds on preview play",
+            "checked": true
+          },
+          {
+            "id": "6d11b041-a52b-4b63-9770-fa0475c42d5c",
+            "title": "Only have 3 setted up volume levels, which will be multiplying the base volume x1 x2 x3",
+            "checked": true
+          },
+          {
+            "id": "846c9e8b-69ef-4256-bd8c-7c1eb113b2a2",
+            "title": "when clicking on the modal opened for the room alow for having a pencil icon on the top right corner to edit the basic info of the room . Have title, description, and a list of potential phrases (this is a list of string) important as if available can every so often show the phrases on the pomodoro when it is running. ",
+            "checked": true
+          },
+          {
+            "id": "f7a058f5-b347-4ec8-8b77-a309fba89190",
+            "title": "Improve the cards organization to be more like in the image. There in the left have as a square since it will alawys have sqarish ratio the square thing and then on the right the title, and the different phrases. (remove the tap for room details)",
+            "checked": true
+          },
+          {
+            "id": "bdc5c423-4cc2-4020-8d61-a2409c1ea6d9",
+            "title": "Do something similar to the visuals part have on the right side the amount of visuals count. and then also have an empty visual box jus so that works in a similar way to adding a visual (add button ) ",
+            "checked": true
+          },
+          {
+            "id": "36e637ed-8699-475a-b3f4-ca928e14519c",
+            "title": "Topped audio to 20 seconds",
+            "checked": true
+          },
+          {
+            "id": "9bd55507-033a-4283-91f8-e2f419afa602",
+            "title": "Make it interactive from the room tab",
+            "checked": true
+          },
+          {
+            "id": "18c67b26-61e8-49af-a98e-43ec83852a40",
+            "title": "I dont think the selected gif speed is actually playing based on the setted up speed. That speed should be saved and when on the pomodoro it should play at that speed.. also make the gif playback speed buttons smaller size. ",
+            "checked": true
+          },
+          {
+            "id": "8748976b-0469-429e-b3e2-0f7b0e5fce51",
+            "title": "Do not have close and save speed buttons tapping out of the modal should auatomatically save that last cnfigured speed (if it is a gif)",
+            "checked": true
+          }
+        ],
+        "comments": [
+          {
+            "id": "e78ecf43-e664-44b4-97e7-e2b4a34d46a9",
+            "comment": "when clicking on the modal opened for the room alow for having a pencil icon on the top right corner to edit the basic info of the room . Have title, description, and a list of potential phrases (this is a list of string) important as if available can every so often show the phrases on the pomodoro when it is running. "
+          }
+        ]
+      },
+      {
+        "id": "71281cfe-47d6-46c9-9ce2-3a23a2eddb8a",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Rewards overhaul",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": []
+      },
+      {
+        "id": "af9a53fb-1333-4af0-bdda-5867061a3208",
+        "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+        "title": "Project Screen refactor and habits and model schemas",
+        "description": "",
+        "labels": [],
+        "checkboxes": [
+          {
+            "id": "b31fd23e-d1fd-4ff4-b5c8-dfa4b15fbb91",
+            "title": "Make general workout screen with only 3 tabs screen for workout",
+            "checked": true
+          },
+          {
+            "id": "15da03d0-0e3a-4037-a266-319f2bc81408",
+            "title": "Refactor to simplify the exercise creation screen",
+            "checked": true
+          },
+          {
+            "id": "ff175111-298e-4f42-b041-5e6bf1f97a93",
+            "title": "Create a yml with the predefined workouts (already existing)",
+            "checked": true
+          },
+          {
+            "id": "dd12a13a-4af2-44e5-a02b-85f31dba3cfc",
+            "title": "Create a sample list 1 and list 2",
+            "checked": true
+          }
+        ],
+        "comments": [
+          {
+            "id": "501d9c2f-aaac-4237-83ad-d87daab50e67",
+            "comment": "Creat the icons for the following workouts\n\nSquat (back squat / front squat)\nDeadlift (conventional / Romanian)\nBench press\nOverhead press (shoulder press)\nPull-ups / Chin-ups\nBarbell row\nLat pulldown\nLeg press\nDumbbell bench press\n\nDumbbell shoulder press\nBicep curls (barbell or dumbbell)\nTricep pushdowns\nChest fly (machine or dumbbell)\nLeg curl (hamstrings)\nLeg extension (quadriceps)\nPlank\nHanging leg raises\nRussian twists\nTreadmill running or walking\nStationary bike / spin bike\n"
+          }
+        ]
       }
     ]
   },

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:hive/hive.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/models/card_model.dart';
 import 'package:solo_level_system/models/journal_entry_model.dart';
 import 'package:solo_level_system/models/project_model.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
 import 'package:solo_level_system/models/workout_set_category_model.dart';
+import 'package:solo_level_system/services/journal_share_service.dart';
 import 'package:solo_level_system/utils/card_repository.dart';
 import 'package:solo_level_system/utils/workout_motivation_service.dart';
 
@@ -15,6 +16,11 @@ class JournalService {
   static const String boxName = 'journalEntries';
   static const String _flagsBoxName = 'app_init_flags';
   static const String _campaignModeKey = 'campaign_mode_enabled';
+  static const String _scrollModeKey = 'journal_scroll_mode';
+  static const String _visibilityKey = 'journal_visibility';
+  static const String _pendingQuoteKey = 'journal_pending_quote';
+  static const String visibilityKey = 'visibility';
+  static const String visibilityFriends = 'friends';
   static const String parentSessionIdKey = 'parentSessionId';
   static const String sessionOrdinalKey = 'sessionOrdinal';
   static const String workoutSessionIdKey = 'workoutSessionId';
@@ -39,6 +45,69 @@ class JournalService {
       await Hive.openBox(_flagsBoxName);
     }
     await Hive.box(_flagsBoxName).put(_campaignModeKey, enabled);
+  }
+
+  /// Journal view: false = "Today" (default), true = "Scroll" (all days).
+  static bool get scrollModeEnabled {
+    if (!Hive.isBoxOpen(_flagsBoxName)) return false;
+    return Hive.box(_flagsBoxName).get(_scrollModeKey, defaultValue: false)
+        as bool;
+  }
+
+  static Future<void> setScrollModeEnabled(bool enabled) async {
+    if (!Hive.isBoxOpen(_flagsBoxName)) {
+      await Hive.openBox(_flagsBoxName);
+    }
+    await Hive.box(_flagsBoxName).put(_scrollModeKey, enabled);
+  }
+
+  /// Who sees new journal entries: false = "Solo" (default, device only),
+  /// true = "Friends" (text/photos/audio are also published to friends).
+  static bool get friendsVisibilityEnabled {
+    if (!Hive.isBoxOpen(_flagsBoxName)) return false;
+    return Hive.box(_flagsBoxName).get(_visibilityKey, defaultValue: 'solo') ==
+        visibilityFriends;
+  }
+
+  static Future<void> setFriendsVisibilityEnabled(bool enabled) async {
+    if (!Hive.isBoxOpen(_flagsBoxName)) {
+      await Hive.openBox(_flagsBoxName);
+    }
+    await Hive.box(_flagsBoxName)
+        .put(_visibilityKey, enabled ? visibilityFriends : 'solo');
+  }
+
+  static bool isSharedWithFriends(JournalEntryModel entry) =>
+      entry.metadata[visibilityKey] == visibilityFriends;
+
+  static bool isPublished(JournalEntryModel entry) =>
+      entry.metadata[JournalShareService.publishedAtKey] != null;
+
+  /// Saves [entry] locally (always first), then — when "Friends" is on —
+  /// stamps it and queues it for upload. The upload never blocks the save.
+  static Future<JournalEntryModel> _addUserEntry(JournalEntryModel entry) async {
+    final share = friendsVisibilityEnabled;
+    if (share) {
+      entry.metadata = {...entry.metadata, visibilityKey: visibilityFriends};
+    }
+    final box = await ensureBox();
+    await box.add(entry);
+    if (share) await JournalShareService.instance.enqueuePublish(entry);
+    return entry;
+  }
+
+  /// One pass over the box: entries bucketed by [dayKey], each bucket sorted
+  /// oldest → newest. Used by the scroll view to avoid one scan per day.
+  static Map<String, List<JournalEntryModel>> entriesGroupedByDay() {
+    if (!Hive.isBoxOpen(boxName)) return const {};
+    final grouped = <String, List<JournalEntryModel>>{};
+    for (final entry in Hive.box<JournalEntryModel>(boxName).values) {
+      grouped.putIfAbsent(dayKey(entry.createdAt), () => []).add(entry);
+    }
+    for (final list in grouped.values) {
+      list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    }
+    return grouped;
   }
 
   static String _newId() =>
@@ -269,9 +338,8 @@ class JournalService {
       source: source,
       metadata: _metaWithParent(parentSessionId),
     );
-    final box = await ensureBox();
-    await box.add(entry);
-    return entry;
+    await registerDailyQuote(day: entry.createdAt);
+    return _addUserEntry(entry);
   }
 
   /// Saves a citation note: italic quote body + `--- author` attribution.
@@ -298,9 +366,8 @@ class JournalService {
         'author': trimmedAuthor,
       },
     );
-    final box = await ensureBox();
-    await box.add(entry);
-    return entry;
+    await registerDailyQuote(day: entry.createdAt);
+    return _addUserEntry(entry);
   }
 
   static bool isCitation(JournalEntryModel entry) =>
@@ -426,9 +493,7 @@ class JournalService {
       source: source,
       metadata: _metaWithParent(parentSessionId),
     );
-    final box = await ensureBox();
-    await box.add(entry);
-    return entry;
+    return _addUserEntry(entry);
   }
 
   static Future<JournalEntryModel> addImage({
@@ -444,9 +509,7 @@ class JournalService {
       source: source,
       metadata: _metaWithParent(parentSessionId),
     );
-    final box = await ensureBox();
-    await box.add(entry);
-    return entry;
+    return _addUserEntry(entry);
   }
 
   static Future<JournalEntryModel> addSessionCompleted({
@@ -486,59 +549,109 @@ class JournalService {
     return entry;
   }
 
+  static JournalEntryModel? _savedQuoteFor(DateTime day) {
+    for (final e in entriesForDay(day)) {
+      if (e.isQuote) return e;
+    }
+    return null;
+  }
+
+  /// Notifies when today's not-yet-registered quote changes (randomize).
+  static Listenable pendingQuoteListenable() => Hive.isBoxOpen(_flagsBoxName)
+      ? Hive.box(_flagsBoxName).listenable(keys: [_pendingQuoteKey])
+      : const AlwaysStoppedAnimation<double>(0);
+
+  /// The day's quote. Already-registered quotes come from the journal;
+  /// otherwise today gets a *pending* quote kept in the flags box — it is
+  /// only written to the journal ([registerDailyQuote]) once the user writes
+  /// something that day, so merely opening the journal records nothing.
+  /// Past days without a registered quote have none.
+  static JournalEntryModel? dailyQuoteFor(DateTime day) {
+    final saved = _savedQuoteFor(day);
+    if (saved != null) return saved;
+    if (!isSameDay(day, DateTime.now()) || !Hive.isBoxOpen(_flagsBoxName)) {
+      return null;
+    }
+    final raw = Hive.box(_flagsBoxName).get(_pendingQuoteKey);
+    if (raw is! Map || raw['day'] != dayKey(day)) return null;
+    return JournalEntryModel(
+      id: 'pending-quote-${dayKey(day)}',
+      type: 'quote',
+      createdAt: DateTime(day.year, day.month, day.day, 0, 0, 1),
+      text: raw['text']?.toString(),
+      source: 'journal',
+      metadata: (raw['metadata'] as Map?)?.map(
+            (k, v) => MapEntry(k.toString(), v),
+          ) ??
+          const {},
+    );
+  }
+
+  /// Makes sure [day] has a quote to show (pending for today). Writes nothing
+  /// to the journal itself.
   static Future<JournalEntryModel?> ensureDailyQuote({
     required DateTime day,
   }) async {
-    final existing = entriesForDay(day).where((e) => e.isQuote).toList();
-    if (existing.isNotEmpty) return existing.first;
+    await ensureBox();
+    if (!Hive.isBoxOpen(_flagsBoxName)) await Hive.openBox(_flagsBoxName);
+    final existing = dailyQuoteFor(day);
+    if (existing != null || !isSameDay(day, DateTime.now())) return existing;
 
     final vm = WorkoutMotivationService.randomAcquiredQuote() ??
         WorkoutMotivationService.fallbackQuote;
-    final entry = JournalEntryModel(
-      id: _newId(),
-      type: 'quote',
-      createdAt: DateTime(day.year, day.month, day.day, 0, 0, 1),
-      text: vm.quote.trim(),
-      source: 'journal',
-      metadata: _quoteMetadata(vm),
-    );
-    final box = await ensureBox();
-    await box.add(entry);
-    return entry;
+    await _putPendingQuote(day, vm);
+    return dailyQuoteFor(day);
   }
 
-  /// Replaces today's journal quote with another random acquired quote.
+  static Future<void> _putPendingQuote(DateTime day, WorkoutQuoteVm vm) async {
+    if (!Hive.isBoxOpen(_flagsBoxName)) await Hive.openBox(_flagsBoxName);
+    await Hive.box(_flagsBoxName).put(_pendingQuoteKey, {
+      'day': dayKey(day),
+      'text': vm.quote.trim(),
+      'metadata': _quoteMetadata(vm),
+    });
+  }
+
+  /// Writes the day's pending quote into the journal. Called when the user
+  /// submits text; no-op if already registered or nothing is pending.
+  static Future<void> registerDailyQuote({required DateTime day}) async {
+    if (_savedQuoteFor(day) != null) return;
+    final pending = dailyQuoteFor(day);
+    if (pending == null) return;
+    final box = await ensureBox();
+    await box.add(JournalEntryModel(
+      id: _newId(),
+      type: 'quote',
+      createdAt: pending.createdAt,
+      text: pending.text,
+      source: 'journal',
+      metadata: Map<String, dynamic>.from(pending.metadata),
+    ));
+  }
+
+  /// Replaces the day's quote with another random acquired quote.
   static Future<JournalEntryModel?> randomizeDailyQuote({
     required DateTime day,
   }) async {
-    final existing = entriesForDay(day).where((e) => e.isQuote).toList();
-    final current = existing.isEmpty ? null : existing.first;
+    final current = dailyQuoteFor(day);
     final next = WorkoutMotivationService.randomAcquiredQuote(
           excludeQuote: current?.text,
           excludeItemId: current?.metadata['itemId'] as String?,
         ) ??
         WorkoutMotivationService.fallbackQuote;
 
-    if (current != null) {
-      current
+    final saved = _savedQuoteFor(day);
+    if (saved != null) {
+      saved
         ..text = next.quote.trim()
         ..source = 'journal'
         ..metadata = _quoteMetadata(next);
-      await current.save();
-      return current;
+      await saved.save();
+      return saved;
     }
-
-    final entry = JournalEntryModel(
-      id: _newId(),
-      type: 'quote',
-      createdAt: DateTime(day.year, day.month, day.day, 0, 0, 1),
-      text: next.quote.trim(),
-      source: 'journal',
-      metadata: _quoteMetadata(next),
-    );
-    final box = await ensureBox();
-    await box.add(entry);
-    return entry;
+    if (!isSameDay(day, DateTime.now())) return null;
+    await _putPendingQuote(day, next);
+    return dailyQuoteFor(day);
   }
 
   static Map<String, dynamic> _quoteMetadata(WorkoutQuoteVm vm) {
@@ -636,6 +749,9 @@ class JournalService {
   }
 
   static Future<void> deleteEntry(JournalEntryModel entry) async {
+    final id = entry.id;
+    final shared = isSharedWithFriends(entry);
     await entry.delete();
+    if (shared) await JournalShareService.instance.enqueueUnpublish(id);
   }
 }

@@ -16,7 +16,7 @@ import 'package:solo_level_system/models/motivation_points_transaction_model.dar
 import 'package:solo_level_system/models/reward_model.dart';
 import 'package:solo_level_system/models/user_progress_model.dart';
 import 'package:solo_level_system/screens/cards_hub_screen.dart';
-import 'package:solo_level_system/screens/guilds_screen.dart';
+import 'package:solo_level_system/screens/social_screen.dart';
 import 'package:solo_level_system/utils/card_repository.dart';
 import 'package:solo_level_system/utils/dev_data.dart';
 import 'package:solo_level_system/utils/motivation_points_service.dart';
@@ -78,7 +78,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     return Scaffold(
       appBar: StandardTabAppBar(
         controller: _tabController,
-        labels: const ['Overview', 'Cards', 'Focus', 'Workouts', 'Guilds'],
+        labels: const ['Overview', 'Cards', 'Focus', 'Workouts', 'Social'],
         isScrollable: false,
       ),
       floatingActionButton:
@@ -123,7 +123,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                 const CardsHubScreen(),
                 _buildFocusTab(),
                 _buildWorkoutsTab(),
-                const GuildsScreen(),
+                const SocialScreen(),
               ],
             ),
           ),

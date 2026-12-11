@@ -605,18 +605,36 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
       score = year.score;
     }
 
-    _recordSessionPinAfterConfirm(
-      card: round.card,
-      geo: geo,
-      guess: _guessLatLng,
-    );
-    _recordSessionYearAfterConfirm(card: round.card, mode: round.mode);
+    // Retries are practice: no duplicate map breadcrumbs, no extra points
+    // (so requeueing can't be farmed for a higher high score).
+    if (!round.isRetry) {
+      _recordSessionPinAfterConfirm(
+        card: round.card,
+        geo: geo,
+        guess: _guessLatLng,
+      );
+      _recordSessionYearAfterConfirm(card: round.card, mode: round.mode);
+    }
+
+    final needsRetry = !ChronoAtlasScoring.isPreciseEnough(score);
 
     setState(() {
       _geoResult = geo;
       _yearResult = year;
-      _sessionScore += score;
-      _roundScores.add(score);
+      if (!round.isRetry) _sessionScore += score;
+      _roundScores.add(round.isRetry ? 0 : score);
+      // Under 50% precise: send it to the back of the queue to try again,
+      // repeating until it is answered accurately.
+      if (needsRetry) {
+        _deck = [
+          ..._deck,
+          _Round(
+            card: round.card,
+            mode: round.mode,
+            attempt: round.attempt + 1,
+          ),
+        ];
+      }
       _phase = _RoundPhase.reveal;
     });
   }
@@ -1318,6 +1336,7 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
     final place = round.card.placeLabel;
 
     if (_geoResult != null) {
+      final tail = _revealScoreTail(round, _geoResult!.score);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1334,9 +1353,8 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
           const SizedBox(height: 4),
           Text(
             _geoResult!.sameCountry
-                ? 'Same country · +${_geoResult!.score}'
-                : 'Off by ${_formatDistance(_geoResult!.distanceKm)} · '
-                    '+${_geoResult!.score}',
+                ? 'Same country · $tail'
+                : 'Off by ${_formatDistance(_geoResult!.distanceKm)} · $tail',
             style: TextStyle(color: AppColorPalette.textColor),
           ),
         ],
@@ -1344,9 +1362,10 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
     }
 
     if (_yearResult != null) {
+      final tail = _revealScoreTail(round, _yearResult!.score);
       final yearLine =
           '${_formatYear(round.card.year!)} · '
-          '${_yearResult!.deltaYears} yr · +${_yearResult!.score}';
+          '${_yearResult!.deltaYears} yr · $tail';
       return Text(
         place != null ? '$place / $yearLine' : yearLine,
         style: TextStyle(
@@ -1359,6 +1378,16 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
     }
 
     return const SizedBox.shrink();
+  }
+
+  /// Score text for the reveal card. Retries are practice (no points) and
+  /// say whether the card is done or queued again.
+  String _revealScoreTail(_Round round, int score) {
+    final precise = ChronoAtlasScoring.isPreciseEnough(score);
+    if (round.isRetry) {
+      return precise ? 'got it ✓' : 'again at the end';
+    }
+    return precise ? '+$score' : '+$score · again at the end';
   }
 
   /// Running session total + round progress under the solution card.
@@ -1377,7 +1406,8 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'score: $_sessionScore  ${_roundIndex + 1}/${_deck.length}',
+                'score: $_sessionScore  ${_roundIndex + 1}/${_deck.length}'
+                '${_current.isRetry ? ' · retry' : ''}',
                 style: TextStyle(
                   color: AppColorPalette.textColor,
                   fontWeight: FontWeight.w700,
@@ -1521,7 +1551,8 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
                   ),
                 ),
                 Text(
-                  round.mode == _RoundMode.place ? 'Place' : 'Year',
+                  '${round.mode == _RoundMode.place ? 'Place' : 'Year'}'
+                  '${round.isRetry ? ' · retry ${round.attempt}' : ''}',
                   style: TextStyle(
                     color: AppColorPalette.textSecondary,
                     fontSize: 12,
@@ -1531,8 +1562,11 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
             ),
           ),
           Text(
-            score > 0 ? '+$score' : '$score',
-            style: const TextStyle(fontWeight: FontWeight.w700),
+            round.isRetry ? 'practice' : (score > 0 ? '+$score' : '$score'),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: round.isRetry ? AppColorPalette.textSecondary : null,
+            ),
           ),
         ],
       ),
@@ -1733,10 +1767,15 @@ class _MarkerSpec {
 }
 
 class _Round {
-  const _Round({required this.card, required this.mode});
+  const _Round({required this.card, required this.mode, this.attempt = 0});
 
   final _PlayableCard card;
   final _RoundMode mode;
+
+  /// 0 = original round; 1+ = requeued after an imprecise answer.
+  final int attempt;
+
+  bool get isRetry => attempt > 0;
 }
 
 class _PlayableCard {

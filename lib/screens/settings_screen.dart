@@ -19,6 +19,7 @@ import 'package:solo_level_system/widgets/common/on_off_toggle.dart';
 import 'package:solo_level_system/widgets/common/settings_slider.dart';
 import 'package:solo_level_system/widgets/common/app_snack.dart';
 import 'package:solo_level_system/utils/dev_data.dart';
+import 'package:solo_level_system/utils/journal_service.dart';
 import 'package:solo_level_system/config/app_environment.dart';
 import 'package:solo_level_system/models/card_acquisition_settings.dart';
 import 'package:solo_level_system/services/auth_service.dart';
@@ -406,6 +407,23 @@ class _SettingsScreenState extends State<SettingsScreen>
               userSettings.keepAwakeDuringSession = value;
             });
             await _saveUserSettings();
+          },
+        ),
+        Divider(),
+        _buildSectionHeader('Journal'),
+        OnOffToggleListTile(
+          title: Text('Campaign mode'),
+          subtitle: Text(
+            'Show motivational messages as your sessions start, pause and '
+            'finish',
+          ),
+          value: JournalService.campaignModeEnabled,
+          onLabel: 'Campaign',
+          offLabel: 'Regular',
+          onChanged: (value) async {
+            await JournalService.setCampaignModeEnabled(value);
+            if (!mounted) return;
+            setState(() {});
           },
         ),
         Divider(),

@@ -1,4 +1,6 @@
 // lib/screens/workout_screen.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -11,6 +13,7 @@ import 'package:solo_level_system/screens/exercise_details_screen.dart';
 import 'package:solo_level_system/screens/add_edit_workout_set_screen.dart';
 import 'package:solo_level_system/widgets/common/index.dart';
 import 'package:solo_level_system/utils/workout_service.dart';
+import 'package:solo_level_system/utils/active_workout_persistence.dart';
 import 'package:solo_level_system/widgets/workout_icon_widget.dart';
 import 'package:solo_level_system/utils/default_workouts_service.dart';
 import 'package:solo_level_system/screens/programs_screen.dart';
@@ -245,9 +248,34 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       }
     }
 
+    await _loadPersistedActiveSession();
+
+    if (!mounted) return;
     setState(() {
       _isLoading = false;
     });
+  }
+
+  Future<void> _loadPersistedActiveSession() async {
+    try {
+      final data = await ActiveWorkoutPersistence.loadActive();
+      if (!mounted || data == null) return;
+      setState(() {
+        _pausedSetSession = data.session;
+        _pausedSetExercises = data.exercises;
+        _pausedSetCategoryId = data.setCategoryId;
+        _pausedExerciseIndex = data.currentExerciseIndex;
+      });
+    } catch (e) {
+      print('⚠️ Could not load active workout session: $e');
+    }
+  }
+
+  void _clearPausedSession() {
+    _pausedSetSession = null;
+    _pausedSetExercises = null;
+    _pausedSetCategoryId = null;
+    _pausedExerciseIndex = 0;
   }
 
   Future<void> _ensureBoxIsOpen<T>(String boxName) async {
@@ -297,9 +325,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         selectedSet != null && selectedSet.exerciseIds.isNotEmpty;
     final canResume =
         _pausedSetSession != null &&
-        _pausedSetCategoryId == _selectedSetId &&
         _pausedSetExercises != null &&
-        _pausedSetExercises!.isNotEmpty;
+        _pausedSetExercises!.isNotEmpty &&
+        (_selectedSetId == null ||
+            _pausedSetCategoryId == _selectedSetId);
     final setLabel = _getSelectedSetLabel();
 
     return Column(
@@ -404,36 +433,56 @@ class _WorkoutScreenState extends State<WorkoutScreen>
             result['setCategoryId'] as String? ?? selectedSet.id;
         _pausedExerciseIndex = result['exerciseIndex'] as int? ?? 0;
       });
+      // Ensure Hive pointer is current even if the session screen already wrote it.
+      unawaited(_loadPersistedActiveSession());
       return;
     }
 
     // Completed, discarded, or cancelled — clear any pause state
     if (_pausedSetCategoryId == selectedSet.id) {
-      setState(() {
-        _pausedSetSession = null;
-        _pausedSetExercises = null;
-        _pausedSetCategoryId = null;
-        _pausedExerciseIndex = 0;
-      });
+      setState(_clearPausedSession);
     }
+    unawaited(_loadPersistedActiveSession());
   }
 
   Future<void> _resumeSetSession() async {
+    // Prefer fresh Hive snapshot so kill/reopen restores sets + timestamps.
+    final persisted = await ActiveWorkoutPersistence.loadActive();
     final selectedSet = _getSelectedSet();
-    if (selectedSet == null ||
-        _pausedSetSession == null ||
-        _pausedSetExercises == null) {
+
+    final session = persisted?.session ?? _pausedSetSession;
+    final exercises = persisted?.exercises ?? _pausedSetExercises;
+    final setCategoryId = persisted?.setCategoryId ?? _pausedSetCategoryId;
+    final exerciseIndex =
+        persisted?.currentExerciseIndex ?? _pausedExerciseIndex;
+
+    if (session == null ||
+        exercises == null ||
+        exercises.isEmpty ||
+        setCategoryId == null) {
       return;
     }
+
+    // Keep selected set aligned with the resumed session when possible.
+    if (_selectedSetId != setCategoryId) {
+      setState(() => _selectedSetId = setCategoryId);
+    }
+
+    setState(() {
+      _pausedSetSession = session;
+      _pausedSetExercises = exercises;
+      _pausedSetCategoryId = setCategoryId;
+      _pausedExerciseIndex = exerciseIndex;
+    });
 
     final result = await Navigator.push<Object?>(
       context,
       MaterialPageRoute(
         builder: (context) => ActiveWorkoutSessionScreen(
-          session: _pausedSetSession!,
-          exercises: _pausedSetExercises!,
-          sequentialMode: true,
-          initialExerciseIndex: _pausedExerciseIndex,
+          session: session,
+          exercises: List<ExerciseModel>.from(exercises),
+          sequentialMode: persisted?.sequentialMode ?? true,
+          initialExerciseIndex: exerciseIndex,
         ),
       ),
     );
@@ -442,24 +491,38 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
     if (result is Map<String, dynamic> && result['paused'] == true) {
       setState(() {
-        _pausedExerciseIndex = result['exerciseIndex'] as int? ?? 0;
+        _pausedSetSession =
+            result['session'] as WorkoutSessionModel? ?? session;
+        _pausedSetExercises =
+            (result['exercises'] as List<ExerciseModel>?) ?? exercises;
+        _pausedSetCategoryId =
+            result['setCategoryId'] as String? ?? setCategoryId;
+        _pausedExerciseIndex = result['exerciseIndex'] as int? ?? exerciseIndex;
       });
       return;
     }
 
     if (result is Map<String, dynamic> && result['session'] != null) {
-      try {
-        selectedSet.lastPerformanceDate = DateTime.now();
-        selectedSet.modifiedAt = DateTime.now();
-        await selectedSet.save();
-      } catch (_) {}
+      WorkoutSetCategoryModel? category = selectedSet;
+      if (category == null && Hive.isBoxOpen('workoutSetCategories')) {
+        for (final set in Hive.box<WorkoutSetCategoryModel>(
+          'workoutSetCategories',
+        ).values) {
+          if (set.id == setCategoryId) {
+            category = set;
+            break;
+          }
+        }
+      }
+      if (category != null) {
+        try {
+          category.lastPerformanceDate = DateTime.now();
+          category.modifiedAt = DateTime.now();
+          await category.save();
+        } catch (_) {}
+      }
 
-      setState(() {
-        _pausedSetSession = null;
-        _pausedSetExercises = null;
-        _pausedSetCategoryId = null;
-        _pausedExerciseIndex = 0;
-      });
+      setState(_clearPausedSession);
 
       if (!mounted) return;
 
@@ -478,12 +541,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     }
 
     // Discarded
-    setState(() {
-      _pausedSetSession = null;
-      _pausedSetExercises = null;
-      _pausedSetCategoryId = null;
-      _pausedExerciseIndex = 0;
-    });
+    setState(_clearPausedSession);
   }
 
   /// Cycle filter chip selection: A → 1 → 2 → … (delta -1 / +1).

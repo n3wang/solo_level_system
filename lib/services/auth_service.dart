@@ -7,6 +7,7 @@ import '../config/app_environment.dart';
 import 'api_client.dart';
 import 'profile_service.dart';
 import 'solo_sync_service.dart';
+import 'journal_share_service.dart';
 import 'token_store.dart';
 
 class AccountSession {
@@ -102,6 +103,7 @@ class AuthService {
       if (AccountSession.instance.loggedIn.value) {
         unawaited(SoloSyncService.instance.retryOutbox());
         unawaited(_refreshCachedProfile());
+        unawaited(JournalShareService.instance.flush());
         return;
       }
       if (TokenStore.skipDevAutoLoginThisSession) return;
@@ -167,5 +169,6 @@ class AuthService {
     AccountSession.instance.loggedIn.value = true;
     AccountSession.instance.email.value = await TokenStore.email();
     unawaited(_refreshCachedProfile());
+    unawaited(JournalShareService.instance.flush());
   }
 }

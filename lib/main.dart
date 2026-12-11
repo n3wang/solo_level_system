@@ -38,6 +38,7 @@ import 'utils/palette_notifier.dart';
 import 'services/auth_service.dart';
 import 'services/install_id_service.dart';
 import 'services/solo_sync_service.dart';
+import 'services/journal_share_service.dart';
 import 'package:sprite_sheets/sprite_sheets.dart';
 
 const String _noisyWebWindowAssertPath =
@@ -383,6 +384,7 @@ void main() async {
       await AccountSession.instance.restore();
       await SoloSyncService.instance.attachWatchers();
       SoloSyncService.instance.retryOutbox();
+      JournalShareService.instance.flush();
     } catch (e) {
       print('⚠️ Account/sync init skipped: $e');
     }

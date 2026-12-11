@@ -44,6 +44,16 @@ class ChronoAtlasScoring {
 
   static const double _earthRadiusKm = 6371.0;
 
+  /// Best possible score for a single round.
+  static const int maxRoundScore = 5000;
+
+  /// Rounds scoring below this (under 50% of [maxRoundScore]) are requeued
+  /// at the end of the session until the player gets them accurate.
+  static const int requeueBelowScore = maxRoundScore ~/ 2;
+
+  /// True when a round was accurate enough to leave the queue.
+  static bool isPreciseEnough(int score) => score >= requeueBelowScore;
+
   static double haversineKm({
     required double lat1,
     required double lng1,

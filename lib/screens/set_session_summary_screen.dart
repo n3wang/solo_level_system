@@ -9,6 +9,7 @@ import 'package:solo_level_system/models/workout_set_model.dart';
 import 'package:solo_level_system/screens/active_workout_session_screen.dart';
 import 'package:solo_level_system/screens/workout_summary_screen.dart';
 import 'package:solo_level_system/utils/workout_service.dart';
+import 'package:solo_level_system/utils/active_workout_persistence.dart';
 import 'package:solo_level_system/widgets/common/index.dart';
 import 'package:solo_level_system/widgets/workout_icon_widget.dart';
 
@@ -119,6 +120,9 @@ class SetSessionSummaryScreen extends StatelessWidget {
   }
 
   Future<void> _beginWorkout(BuildContext context) async {
+    // A new Start replaces any previous in-progress pointer.
+    await ActiveWorkoutPersistence.clearActive();
+
     final session = WorkoutSessionModel(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       routineId: setCategory.id,

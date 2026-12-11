@@ -11,6 +11,7 @@ import 'package:solo_level_system/screens/add_edit_routine_screen.dart';
 import 'package:solo_level_system/screens/add_edit_exercise_screen.dart';
 import 'package:solo_level_system/widgets/workout_icon_widget.dart';
 import 'package:solo_level_system/utils/workout_service.dart';
+import 'package:solo_level_system/utils/active_workout_persistence.dart';
 import 'package:solo_level_system/utils/mini_games.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
@@ -46,7 +47,7 @@ class ActiveWorkoutSessionScreen extends StatefulWidget {
 }
 
 class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late Timer _timer;
   Duration _workoutDuration = Duration.zero;
   int _currentExerciseIndex = 0;
@@ -54,6 +55,8 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
   bool _isResting = false;
   Timer? _restTimer;
   Duration _restDuration = Duration.zero;
+  Timer? _persistDebounce;
+  bool _sessionFinished = false;
 
   /// Default rest between sets (seconds). Editable from rest settings.
   int _defaultRestSeconds = 60;
@@ -78,6 +81,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final startIndex = widget.initialExerciseIndex.clamp(
       0,
       widget.exercises.isEmpty ? 0 : widget.exercises.length - 1,
@@ -95,6 +99,17 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     _startTimer();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_sessionFinished) return;
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached ||
+        state == AppLifecycleState.hidden) {
+      unawaited(_persistSnapshot(immediate: true));
+    }
+  }
+
   void _onTabChanged() {
     if (!_tabController.indexIsChanging &&
         _currentExerciseIndex != _tabController.index) {
@@ -104,6 +119,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
           _selectFirstIncompleteSet(widget.exercises[_currentExerciseIndex].id);
         }
       });
+      unawaited(_persistSnapshot());
     }
   }
 
@@ -114,6 +130,16 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     }
     if (!mounted) return;
     final exercisesBox = Hive.box<ExerciseModel>('exercises');
+
+    final snap = ActiveWorkoutPersistence.readSnapshot(widget.session);
+    if (snap != null &&
+        ActiveWorkoutPersistence.hasInProgressSnapshot(widget.session)) {
+      _restoreFromSnapshot(snap);
+      if (mounted) setState(() {});
+      // Re-point active session on reopen.
+      unawaited(_persistSnapshot(immediate: true));
+      return;
+    }
 
     // Initialize sets for each exercise once; never overwrite session edits.
     for (final exercise in widget.exercises) {
@@ -167,6 +193,85 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     }
 
     if (mounted) setState(() {});
+    // Seed durable snapshot as soon as the session starts.
+    unawaited(_persistSnapshot(immediate: true));
+  }
+
+  void _restoreFromSnapshot(Map<String, dynamic> snap) {
+    final restoredSets = ActiveWorkoutPersistence.decodeExerciseSets(
+      snap['exerciseSets'],
+    );
+    _exerciseSets
+      ..clear()
+      ..addAll(restoredSets);
+
+    final selected = <String, int>{};
+    final rawSelected = snap['selectedSetIndex'];
+    if (rawSelected is Map) {
+      rawSelected.forEach((key, value) {
+        selected[key.toString()] = (value as num?)?.toInt() ?? 0;
+      });
+    }
+
+    for (final exercise in widget.exercises) {
+      final sets = _exerciseSets[exercise.id] ?? const <WorkoutSetModel>[];
+      _completedSets[exercise.id] = sets.where((s) => s.isCompleted).length;
+      _fieldEpoch[exercise.id] = 0;
+      _selectedSetIndex[exercise.id] =
+          selected[exercise.id] ?? _firstIncompleteSetIndex(exercise.id);
+    }
+
+    _workoutDuration = Duration(
+      seconds: (snap['elapsedSeconds'] as num?)?.toInt() ?? 0,
+    );
+    _isPaused = snap['isPaused'] as bool? ?? false;
+    _defaultRestSeconds = (snap['defaultRestSeconds'] as num?)?.toInt() ?? 60;
+    _useLetterSetLabels = snap['useLetterSetLabels'] as bool? ?? false;
+
+    final index = (snap['currentExerciseIndex'] as num?)?.toInt() ??
+        widget.initialExerciseIndex;
+    _currentExerciseIndex = index.clamp(
+      0,
+      widget.exercises.isEmpty ? 0 : widget.exercises.length - 1,
+    );
+    if (!widget.sequentialMode &&
+        _tabController.index != _currentExerciseIndex) {
+      _tabController.index = _currentExerciseIndex;
+    }
+  }
+
+  Future<void> _persistSnapshot({
+    bool immediate = false,
+    bool markPaused = false,
+  }) async {
+    if (_sessionFinished) return;
+    if (_exerciseSets.isEmpty) return;
+
+    if (!immediate) {
+      _persistDebounce?.cancel();
+      _persistDebounce = Timer(const Duration(milliseconds: 400), () {
+        unawaited(_persistSnapshot(immediate: true, markPaused: markPaused));
+      });
+      return;
+    }
+
+    try {
+      await ActiveWorkoutPersistence.persistActiveWorkoutSnapshot(
+        session: widget.session,
+        exercises: widget.exercises,
+        exerciseSets: _exerciseSets,
+        currentExerciseIndex: _currentExerciseIndex,
+        selectedSetIndex: _selectedSetIndex,
+        elapsed: _workoutDuration,
+        isPaused: _isPaused,
+        defaultRestSeconds: _defaultRestSeconds,
+        useLetterSetLabels: _useLetterSetLabels,
+        sequentialMode: widget.sequentialMode,
+        markPaused: markPaused,
+      );
+    } catch (e) {
+      print('⚠️ Failed to persist workout snapshot: $e');
+    }
   }
 
   void _startTimer() {
@@ -185,6 +290,12 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _persistDebounce?.cancel();
+    if (!_sessionFinished) {
+      // Best-effort sync before the route is gone.
+      unawaited(_persistSnapshot(immediate: true));
+    }
     _timer.cancel();
     _restTimer?.cancel();
     if (!widget.sequentialMode) {
@@ -865,6 +976,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
               onTap: () => _selectSet(exercise.id, index),
               onChanged: (value) {
                 set.reps = int.tryParse(value) ?? 0;
+                _scheduleFieldPersist();
               },
             ),
           ),
@@ -894,6 +1006,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
                   final durationValue = int.tryParse(value);
                   set.value = durationValue?.toDouble();
                   set.measurementType = 'seconds';
+                  _scheduleFieldPersist();
                 },
               ),
             ),
@@ -922,6 +1035,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
                 onChanged: (value) {
                   set.value = double.tryParse(value);
                   set.measurementType = unit;
+                  _scheduleFieldPersist();
                 },
               ),
             ),
@@ -1063,6 +1177,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     setState(() {
       _isPaused = !_isPaused;
     });
+    unawaited(_persistSnapshot(immediate: true));
   }
 
   void _toggleSetCompletion(ExerciseModel exercise, int setIndex) {
@@ -1085,6 +1200,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
         _selectedSetIndex[exercise.id] = setIndex;
       }
     });
+    unawaited(_persistSnapshot(immediate: true));
     if (startRest) _startRestTimer(restSeconds);
   }
 
@@ -1108,6 +1224,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
       _completedSets[exercise.id] = (_completedSets[exercise.id] ?? 0) + 1;
       _selectFirstIncompleteSet(exercise.id);
     });
+    unawaited(_persistSnapshot(immediate: true));
     _startRestTimer(restSeconds);
   }
 
@@ -1130,6 +1247,11 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     setState(() {
       _selectedSetIndex[exerciseId] = index;
     });
+    unawaited(_persistSnapshot());
+  }
+
+  void _scheduleFieldPersist() {
+    unawaited(_persistSnapshot());
   }
 
   int _firstIncompleteSetIndex(String exerciseId) {
@@ -1399,6 +1521,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
       }
       _selectFirstIncompleteSet(exercise.id);
     });
+    unawaited(_persistSnapshot(immediate: true));
   }
 
   void _editRoutine() async {
@@ -1611,6 +1734,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
         exercise != null &&
         exercise.measurementUnit != 'none' &&
         exercise.measurementUnit != 'seconds';
+    final maxWeight = exercise == null ? null : _maxWeightForExercise(exercise);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -1635,19 +1759,43 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
               label: 'Weight',
               decreaseText: '−2.5',
               increaseText: '+2.5',
+              midText: maxWeight == null
+                  ? null
+                  : _formatWeightInput(maxWeight),
               onDecrease: canAdjustWeight
                   ? () => _adjustSelectedWeight(exercise, -2.5)
                   : null,
               onIncrease: canAdjustWeight
                   ? () => _adjustSelectedWeight(exercise, 2.5)
                   : null,
+              onMid: canAdjustWeight && maxWeight != null
+                  ? () => _setSelectedWeight(exercise, maxWeight)
+                  : null,
               decreaseTooltip: 'Decrease weight by 2.5',
               increaseTooltip: 'Increase weight by 2.5',
+              midTooltip: maxWeight == null
+                  ? null
+                  : 'Set weight to max ${_formatWeightInput(maxWeight)}',
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// Highest weight among this exercise's session sets (and PR if higher).
+  double? _maxWeightForExercise(ExerciseModel exercise) {
+    double? max;
+    for (final set in _exerciseSets[exercise.id] ?? const <WorkoutSetModel>[]) {
+      final value = set.value;
+      if (value == null) continue;
+      max = max == null ? value : (value > max ? value : max);
+    }
+    final pr = exercise.personalRecord;
+    if (pr != null && (max == null || pr > max)) {
+      max = pr;
+    }
+    return max;
   }
 
   void _goToExercise(int index) {
@@ -1663,6 +1811,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     if (!widget.sequentialMode) {
       _tabController.animateTo(index);
     }
+    unawaited(_persistSnapshot());
   }
 
   Future<void> _editExercise(ExerciseModel exercise) async {
@@ -1725,6 +1874,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
 
     final newIndex = widget.exercises.length - 1;
     _rebuildTabController(goTo: newIndex);
+    unawaited(_persistSnapshot(immediate: true));
   }
 
   void _rebuildTabController({required int goTo}) {
@@ -1881,6 +2031,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
       set.reps = (set.reps + delta).clamp(0, 999);
       _fieldEpoch[exercise.id] = (_fieldEpoch[exercise.id] ?? 0) + 1;
     });
+    _scheduleFieldPersist();
   }
 
   void _adjustSelectedWeight(ExerciseModel exercise, double delta) {
@@ -1902,6 +2053,26 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
       set.measurementType = unit;
       _fieldEpoch[exercise.id] = (_fieldEpoch[exercise.id] ?? 0) + 1;
     });
+    _scheduleFieldPersist();
+  }
+
+  void _setSelectedWeight(ExerciseModel exercise, double weight) {
+    final unit = exercise.measurementUnit;
+    if (unit == 'none' || unit == 'seconds') return;
+
+    setState(() {
+      _ensureValidSelection(exercise.id);
+      final sets = _exerciseSets[exercise.id];
+      if (sets == null || sets.isEmpty) return;
+      final idx = _selectedSetIndex[exercise.id] ?? 0;
+      if (idx < 0 || idx >= sets.length) return;
+      final set = sets[idx];
+      final rounded = (weight * 2).roundToDouble() / 2;
+      set.value = rounded.clamp(0.0, 9999.0);
+      set.measurementType = unit;
+      _fieldEpoch[exercise.id] = (_fieldEpoch[exercise.id] ?? 0) + 1;
+    });
+    unawaited(_persistSnapshot(immediate: true));
   }
 
   bool _allSetsCompleted(ExerciseModel exercise) {
@@ -1954,9 +2125,6 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
   }
 
   Future<bool> _onWillPop() async {
-    // Check if all sets are completed
-    final allCompleted = widget.exercises.every((ex) => _allSetsCompleted(ex));
-
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -1967,19 +2135,10 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
             onPressed: () => Navigator.pop(context, 'cancel'),
             child: Text('Continue'),
           ),
-          if (widget.sequentialMode)
-            TextButton(
-              onPressed: () => Navigator.pop(context, 'leave'),
-              child: Text('Leave (resume later)'),
-            ),
-          if (!allCompleted)
-            TextButton(
-              onPressed: () => Navigator.pop(context, 'discard'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColorPalette.error,
-              ),
-              child: Text('Discard'),
-            ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'leave'),
+            child: Text('Leave'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context, 'save'),
             child: Text('Save & Exit'),
@@ -1993,25 +2152,28 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
       _endWorkout(shouldNavigate: true);
       return false; // Don't pop, let _endWorkout handle navigation
     } else if (result == 'leave') {
+      _isPaused = true;
+      await _persistSnapshot(immediate: true, markPaused: true);
+      // Snapshot already written as paused — skip dispose persist overwrite.
+      _sessionFinished = true;
       if (mounted) {
         Navigator.pop(context, {
           'paused': true,
+          'session': widget.session,
+          'exercises': widget.exercises,
           'exerciseIndex': _currentExerciseIndex,
+          'setCategoryId':
+              widget.session.additionalData['setCategoryId'] as String? ??
+              widget.session.routineId,
         });
       }
       return false;
-    } else if (result == 'discard') {
-      // PopScope will pop once when we return true — do not pop here.
-      return true;
     }
 
     return false; // Don't pop
   }
 
   void _showEndWorkoutDialog() {
-    // Check if all sets are completed
-    final allCompleted = widget.exercises.every((ex) => _allSetsCompleted(ex));
-
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -2022,33 +2184,28 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
             onPressed: () => Navigator.pop(context),
             child: Text('Cancel'),
           ),
-          if (widget.sequentialMode)
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                if (mounted) {
-                  Navigator.pop(context, {
-                    'paused': true,
-                    'exerciseIndex': _currentExerciseIndex,
-                  });
-                }
-              },
-              child: Text('Leave (resume later)'),
-            ),
-          if (!allCompleted)
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                // Discard without saving
-                if (mounted) {
-                  Navigator.pop(context);
-                }
-              },
-              style: TextButton.styleFrom(
-                foregroundColor: AppColorPalette.grey800,
-              ),
-              child: Text('Discard'),
-            ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              _isPaused = true;
+              await _persistSnapshot(immediate: true, markPaused: true);
+              // Snapshot already written as paused — skip dispose persist overwrite.
+              _sessionFinished = true;
+              if (mounted) {
+                Navigator.pop(context, {
+                  'paused': true,
+                  'session': widget.session,
+                  'exercises': widget.exercises,
+                  'exerciseIndex': _currentExerciseIndex,
+                  'setCategoryId':
+                      widget.session.additionalData['setCategoryId']
+                          as String? ??
+                      widget.session.routineId,
+                });
+              }
+            },
+            child: Text('Leave'),
+          ),
           TextButton(
             onPressed: () {
               Navigator.pop(context);
@@ -2085,6 +2242,9 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     }
 
     try {
+      _sessionFinished = true;
+      _persistDebounce?.cancel();
+
       // Determine if workout is fully completed based on all sets being done
       final allExercisesCompleted = widget.exercises.every(
         (ex) => _allSetsCompleted(ex),
@@ -2134,6 +2294,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
       });
       widget.session.additionalData = Map.from(widget.session.additionalData)
         ..['exerciseSets'] = setsData;
+      await ActiveWorkoutPersistence.markCompleted(widget.session);
 
       // Always process workout completion: evaluate PRs, save last workout data, update statistics
       final newPersonalRecords = await WorkoutService.processWorkoutCompletion(
@@ -2236,24 +2397,31 @@ class _ShortcutStepper extends StatelessWidget {
   final String label;
   final VoidCallback? onDecrease;
   final VoidCallback? onIncrease;
+  final VoidCallback? onMid;
   final String? decreaseText;
   final String? increaseText;
+  final String? midText;
   final String? decreaseTooltip;
   final String? increaseTooltip;
+  final String? midTooltip;
 
   const _ShortcutStepper({
     required this.label,
     this.onDecrease,
     this.onIncrease,
+    this.onMid,
     this.decreaseText,
     this.increaseText,
+    this.midText,
     this.decreaseTooltip,
     this.increaseTooltip,
+    this.midTooltip,
   });
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onDecrease != null || onIncrease != null;
+    final enabled =
+        onDecrease != null || onIncrease != null || onMid != null;
     final accent = AppColorPalette.color3;
     final radius = AppUiSizes.buttonRadius;
 
@@ -2280,6 +2448,17 @@ class _ShortcutStepper extends StatelessWidget {
               ),
             ),
           ),
+          if (midText != null) ...[
+            _stepButton(
+              text: midText!,
+              onPressed: onMid,
+              tooltip: midTooltip,
+              accent: accent,
+              radius: radius,
+              outlined: true,
+            ),
+            const SizedBox(width: 4),
+          ],
           _stepButton(
             text: decreaseText ?? '−',
             onPressed: onDecrease,
@@ -2306,27 +2485,50 @@ class _ShortcutStepper extends StatelessWidget {
     required Color accent,
     required double radius,
     String? tooltip,
+    bool outlined = false,
   }) {
-    final button = ElevatedButton(
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        minimumSize: const Size(44, 36),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        backgroundColor: accent,
-        foregroundColor: AppColorPalette.white,
-        disabledBackgroundColor: AppColorPalette.grey200,
-        disabledForegroundColor: AppColorPalette.textMuted,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
+    final Widget button;
+    if (outlined) {
+      button = OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(44, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          foregroundColor: accent,
+          side: BorderSide(color: accent),
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radius),
+          ),
         ),
-      ),
-      child: Text(
-        text,
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-      ),
-    );
+        child: Text(
+          text,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+        ),
+      );
+    } else {
+      button = ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(44, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          backgroundColor: accent,
+          foregroundColor: AppColorPalette.white,
+          disabledBackgroundColor: AppColorPalette.grey200,
+          disabledForegroundColor: AppColorPalette.textMuted,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radius),
+          ),
+        ),
+        child: Text(
+          text,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+        ),
+      );
+    }
 
     if (tooltip == null) return button;
     return Tooltip(message: tooltip, child: button);
