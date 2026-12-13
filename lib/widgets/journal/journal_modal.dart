@@ -10,13 +10,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
-import 'package:solo_level_system/constants/collectible_card_layout.dart';
 import 'package:solo_level_system/models/enhanced_audio_model.dart';
 import 'package:solo_level_system/models/journal_entry_model.dart';
-import 'package:solo_level_system/utils/card_repository.dart';
 import 'package:solo_level_system/utils/image_utils.dart';
 import 'package:solo_level_system/utils/journal_service.dart';
+import 'package:solo_level_system/utils/media_permissions.dart';
 import 'package:solo_level_system/widgets/cards/collectible_card.dart';
+import 'package:solo_level_system/widgets/cards/image_card_dialog.dart';
+import 'package:solo_level_system/widgets/common/app_snack.dart';
 import 'package:solo_level_system/widgets/common/centered_app_modal.dart';
 import 'package:solo_level_system/widgets/common/on_off_toggle.dart';
 import 'package:solo_level_system/widgets/common/settings_rect_chip.dart';
@@ -175,6 +176,9 @@ class _JournalModalState extends State<JournalModal> {
   /// also published to friends (queued offline, uploaded when possible).
   bool _friendsVisible = false;
 
+  /// Composer task mode: sent text becomes a task until ticked off.
+  bool _taskMode = false;
+
   /// Scroll mode: days with content currently materialized (newest first).
   static const int _initialScrollDays = 3;
   static const int _scrollDaysPerPage = 3;
@@ -198,6 +202,7 @@ class _JournalModalState extends State<JournalModal> {
     _selectedDay = JournalService.dayOnly(DateTime.now());
     _scrollMode = JournalService.scrollModeEnabled;
     _friendsVisible = JournalService.friendsVisibilityEnabled;
+    _taskMode = JournalService.taskModeEnabled;
     // After a completed focus session, or during an active workout set.
     _sessionNoteEnabled =
         widget.awaitingBreakResume || widget.preferSessionNotes;
@@ -206,6 +211,14 @@ class _JournalModalState extends State<JournalModal> {
 
   Future<void> _bootstrap() async {
     await JournalService.ensureBox();
+    // A photo taken just before Android killed the app comes back here.
+    final recovered = await recoverLostPhoto();
+    if (recovered != null) {
+      await JournalService.addImage(
+        mediaPath: recovered,
+        source: widget.source,
+      );
+    }
     await JournalService.ensureDailyQuote(day: _selectedDay);
 
     if (widget.workoutSessionId != null &&
@@ -242,6 +255,11 @@ class _JournalModalState extends State<JournalModal> {
     _feedController.dispose();
     _datePickerScrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _setTaskMode(bool enabled) async {
+    setState(() => _taskMode = enabled);
+    await JournalService.setTaskModeEnabled(enabled);
   }
 
   Future<void> _setFriendsVisible(bool enabled) async {
@@ -352,6 +370,7 @@ class _JournalModalState extends State<JournalModal> {
         text: text,
         source: widget.source,
         parentSessionId: _activeParentSessionId,
+        asTask: _taskMode,
       );
       _textController.clear();
       await _scrollToEnd();
@@ -362,12 +381,13 @@ class _JournalModalState extends State<JournalModal> {
 
   Future<void> _capturePhoto() async {
     final path = await capturePhoto(context);
-    if (path == null || !mounted) return;
+    if (path == null) return;
     await JournalService.addImage(
       mediaPath: path,
       source: widget.source,
       parentSessionId: _activeParentSessionId,
     );
+    if (!mounted) return;
     await _scrollToEnd();
   }
 
@@ -531,8 +551,8 @@ class _JournalModalState extends State<JournalModal> {
                               return Column(
                                 children: [
                                   ListenableBuilder(
-                                    listenable: JournalService
-                                        .pendingQuoteListenable(),
+                                    listenable:
+                                        JournalService.pendingQuoteListenable(),
                                     builder: (context, _) {
                                       final quote =
                                           JournalService.dailyQuoteFor(
@@ -571,6 +591,16 @@ class _JournalModalState extends State<JournalModal> {
                                       );
                                     },
                                   ),
+                                  if (JournalService.isSameDay(
+                                    _selectedDay,
+                                    DateTime.now(),
+                                  ))
+                                    _CarriedTasks(
+                                      tasks: JournalService.openTasksBefore(
+                                        _selectedDay,
+                                      ),
+                                      maxHeight: constraints.maxHeight * 0.3,
+                                    ),
                                   Expanded(
                                     child: feed.isEmpty
                                         ? Center(
@@ -598,13 +628,12 @@ class _JournalModalState extends State<JournalModal> {
                                             controller: _scrollController,
                                             physics:
                                                 const AlwaysScrollableScrollPhysics(),
-                                            padding:
-                                                const EdgeInsets.fromLTRB(
-                                                  AppUiSizes.lg,
-                                                  AppUiSizes.md,
-                                                  AppUiSizes.lg,
-                                                  AppUiSizes.md,
-                                                ),
+                                            padding: const EdgeInsets.fromLTRB(
+                                              AppUiSizes.lg,
+                                              AppUiSizes.md,
+                                              AppUiSizes.lg,
+                                              AppUiSizes.md,
+                                            ),
                                             itemCount: feed.length,
                                             separatorBuilder: (_, __) =>
                                                 const SizedBox(
@@ -634,6 +663,8 @@ class _JournalModalState extends State<JournalModal> {
             onSessionNoteChanged: (v) =>
                 setState(() => _sessionNoteEnabled = v),
             onSubmitText: _submitText,
+            taskMode: _taskMode,
+            onTaskModeChanged: _setTaskMode,
             onCapturePhoto: _capturePhoto,
             onAudioCaptured: _onAudioCaptured,
           ),
@@ -1057,7 +1088,9 @@ class _JournalContentTile extends StatelessWidget {
                 ? 'Shared with friends'
                 : 'Will be shared with friends when online',
             child: Icon(
-              published ? Icons.people_alt_outlined : Icons.cloud_upload_outlined,
+              published
+                  ? Icons.people_alt_outlined
+                  : Icons.cloud_upload_outlined,
               size: 14,
               color: AppColorPalette.grey700,
             ),
@@ -1095,6 +1128,8 @@ class _ComposerBar extends StatefulWidget {
   final bool sessionNoteEnabled;
   final ValueChanged<bool> onSessionNoteChanged;
   final VoidCallback onSubmitText;
+  final bool taskMode;
+  final ValueChanged<bool> onTaskModeChanged;
   final VoidCallback onCapturePhoto;
   final ValueChanged<EnhancedAudioModel> onAudioCaptured;
 
@@ -1105,6 +1140,8 @@ class _ComposerBar extends StatefulWidget {
     required this.sessionNoteEnabled,
     required this.onSessionNoteChanged,
     required this.onSubmitText,
+    required this.taskMode,
+    required this.onTaskModeChanged,
     required this.onCapturePhoto,
     required this.onAudioCaptured,
   });
@@ -1115,6 +1152,7 @@ class _ComposerBar extends StatefulWidget {
 
 class _ComposerBarState extends State<_ComposerBar> {
   late final FocusNode _focusNode;
+  bool _recording = false;
 
   @override
   void initState() {
@@ -1125,6 +1163,12 @@ class _ComposerBarState extends State<_ComposerBar> {
 
   void _onFocusChange() {
     if (mounted) setState(() {});
+  }
+
+  void _submit() {
+    widget.onSubmitText();
+    // In task mode keep the field focused to jot several tasks in a row.
+    if (widget.taskMode) _focusNode.requestFocus();
   }
 
   @override
@@ -1187,9 +1231,16 @@ class _ComposerBarState extends State<_ComposerBar> {
                       minLines: 1,
                       maxLines: keyboardOpen || textFocused ? 2 : 4,
                       textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => widget.onSubmitText(),
+                      onSubmitted: (_) => _submit(),
                       decoration: InputDecoration(
-                        hintText: 'text input',
+                        hintText: widget.taskMode ? 'new task' : 'text input',
+                        prefixIcon: widget.taskMode
+                            ? Icon(
+                                Icons.check_box_outline_blank_rounded,
+                                size: 18,
+                                color: accent,
+                              )
+                            : null,
                         filled: true,
                         fillColor: theme.colorScheme.surfaceContainerHighest
                             .withValues(alpha: 0.55),
@@ -1203,32 +1254,76 @@ class _ComposerBarState extends State<_ComposerBar> {
                           ),
                           borderSide: BorderSide.none,
                         ),
-                        suffixIcon: IconButton(
-                          tooltip: 'Send',
-                          onPressed:
-                              widget.sending ? null : widget.onSubmitText,
-                          icon: Icon(
-                            Icons.send_rounded,
-                            color: accent,
-                            size: 20,
-                          ),
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Task mode toggle: shown while typing (or
+                            // while on, so it's clear sends become tasks).
+                            if (textFocused || widget.taskMode)
+                              IconButton(
+                                tooltip: widget.taskMode
+                                    ? 'Task mode on — sends create tasks'
+                                    : 'Task mode',
+                                isSelected: widget.taskMode,
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () {
+                                  widget.onTaskModeChanged(!widget.taskMode);
+                                  // Keep typing after toggling.
+                                  _focusNode.requestFocus();
+                                },
+                                icon: Icon(
+                                  Icons.add_task_rounded,
+                                  color: AppColorPalette.grey700,
+                                  size: 20,
+                                ),
+                                selectedIcon: Icon(
+                                  Icons.task_alt_rounded,
+                                  color: accent,
+                                  size: 20,
+                                ),
+                              ),
+                            IconButton(
+                              tooltip: widget.taskMode ? 'Add task' : 'Send',
+                              onPressed: widget.sending ? null : _submit,
+                              icon: Icon(
+                                Icons.send_rounded,
+                                color: accent,
+                                size: 20,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ),
-                  // Hide mic/camera while typing so the field can use the width.
-                  if (!textFocused) ...[
-                    const SizedBox(width: AppUiSizes.sm),
-                    _JournalMicButton(
-                      onRecordingComplete: widget.onAudioCaptured,
+                  // Hide mic/camera while typing so the field can use the
+                  // width — but keep the recorder mounted (an unmounted mic
+                  // button used to drop a running recording), and keep it
+                  // visible while recording so it can be stopped.
+                  Visibility(
+                    visible: !textFocused || _recording,
+                    maintainState: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(width: AppUiSizes.sm),
+                        _JournalMicButton(
+                          onRecordingComplete: widget.onAudioCaptured,
+                          onRecordingChanged: (value) {
+                            if (mounted) setState(() => _recording = value);
+                          },
+                        ),
+                        if (!_recording) ...[
+                          const SizedBox(width: AppUiSizes.sm),
+                          _ComposerIconButton(
+                            color: AppColorPalette.warning,
+                            icon: Icons.photo_camera_outlined,
+                            onTap: widget.onCapturePhoto,
+                          ),
+                        ],
+                      ],
                     ),
-                    const SizedBox(width: AppUiSizes.sm),
-                    _ComposerIconButton(
-                      color: AppColorPalette.warning,
-                      icon: Icons.photo_camera_outlined,
-                      onTap: widget.onCapturePhoto,
-                    ),
-                  ],
+                  ),
                 ],
               ),
             ],
@@ -1270,20 +1365,36 @@ class _ComposerIconButton extends StatelessWidget {
 
 class _JournalMicButton extends StatefulWidget {
   final ValueChanged<EnhancedAudioModel> onRecordingComplete;
+  final ValueChanged<bool>? onRecordingChanged;
 
-  const _JournalMicButton({required this.onRecordingComplete});
+  const _JournalMicButton({
+    required this.onRecordingComplete,
+    this.onRecordingChanged,
+  });
 
   @override
   State<_JournalMicButton> createState() => _JournalMicButtonState();
 }
 
+/// Tap to record, tap again to stop. Hardened against the ways it used to
+/// get stuck or fail silently: permission denied (explained, with Settings),
+/// double taps while starting, a `stop()` that never returns (timed out),
+/// the OS ending the recording on its own (interruptions — UI resyncs from
+/// the recorder's state stream), the widget going away mid-recording (the
+/// clip is still saved), and empty/missing output files.
 class _JournalMicButtonState extends State<_JournalMicButton>
     with SingleTickerProviderStateMixin {
+  static const _stopTimeout = Duration(seconds: 5);
+
   final _recorder = AudioRecorder();
+  StreamSubscription<RecordState>? _stateSub;
   bool _isRecording = false;
+  bool _starting = false;
   bool _stopping = false;
-  Duration _duration = Duration.zero;
-  Timer? _timer;
+  String? _currentPath;
+  String _currentFormat = 'm4a';
+  final _stopwatch = Stopwatch();
+  Timer? _ticker;
   late final AnimationController _pulse;
 
   @override
@@ -1293,17 +1404,71 @@ class _JournalMicButtonState extends State<_JournalMicButton>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     );
+    _stateSub = _recorder.onStateChanged().listen(
+      _onRecorderState,
+      onError: (Object e) => debugPrint('Journal mic state error: $e'),
+    );
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _ticker?.cancel();
     _pulse.dispose();
-    unawaited(_recorder.dispose());
+    unawaited(_stateSub?.cancel());
+    if (_isRecording || _starting) {
+      // Modal closed mid-recording: keep what was recorded.
+      unawaited(_finishInBackground());
+    } else {
+      unawaited(_recorder.dispose());
+    }
     super.dispose();
   }
 
+  Future<void> _finishInBackground() async {
+    try {
+      final path = await _recorder.stop().timeout(_stopTimeout);
+      await _deliver(path ?? _currentPath, notify: false);
+    } catch (e) {
+      debugPrint('Journal mic stop on dispose failed: $e');
+    } finally {
+      unawaited(_recorder.dispose());
+    }
+  }
+
+  void _setRecording(bool value) {
+    if (value) {
+      _stopwatch
+        ..reset()
+        ..start();
+      _pulse.repeat(reverse: true);
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      _stopwatch.stop();
+      _ticker?.cancel();
+      _ticker = null;
+      _pulse
+        ..stop()
+        ..value = 0;
+    }
+    _isRecording = value;
+    widget.onRecordingChanged?.call(value);
+    if (mounted) setState(() {});
+  }
+
+  /// The OS (call, Siri, another app grabbing the mic…) can end a recording
+  /// without us calling stop — reflect that instead of staying "recording".
+  void _onRecorderState(RecordState state) {
+    if (state == RecordState.stop && _isRecording && !_stopping) {
+      final path = _currentPath;
+      _setRecording(false);
+      unawaited(_deliver(path, notify: true, interrupted: true));
+    }
+  }
+
   Future<void> _toggle() async {
+    if (_starting || _stopping) return;
     if (_isRecording) {
       await _stop();
     } else {
@@ -1312,68 +1477,138 @@ class _JournalMicButtonState extends State<_JournalMicButton>
   }
 
   Future<void> _start() async {
+    if (kIsWeb) {
+      await showMediaErrorDialog(
+        context,
+        title: 'Recording unavailable',
+        message: 'Voice notes aren\'t supported in the web version.',
+      );
+      return;
+    }
+    _starting = true;
+    if (mounted) setState(() {});
     try {
+      if (!await ensureMediaPermission(context, MediaPermission.microphone)) {
+        return;
+      }
+      // Prompts natively on iOS/macOS; false = denied there.
+      if (!await _recorder.hasPermission()) {
+        if (mounted) {
+          await showMediaBlockedDialog(context, MediaPermission.microphone);
+        }
+        return;
+      }
+      if (!mounted) return;
+
+      final useAac = await _recorder.isEncoderSupported(AudioEncoder.aacLc);
+      _currentFormat = useAac ? 'm4a' : 'wav';
       final directory = await getApplicationDocumentsDirectory();
+      await directory.create(recursive: true);
       final filePath =
-          '${directory.path}/journal_${DateTime.now().millisecondsSinceEpoch}.wav';
+          '${directory.path}/journal_${DateTime.now().millisecondsSinceEpoch}.$_currentFormat';
       await _recorder.start(
-        const RecordConfig(
-          encoder: AudioEncoder.wav,
-          bitRate: 128000,
+        RecordConfig(
+          encoder: useAac ? AudioEncoder.aacLc : AudioEncoder.wav,
+          bitRate: useAac ? 96000 : 128000,
           sampleRate: 44100,
+          numChannels: 1,
         ),
         path: filePath,
       );
-      setState(() {
-        _isRecording = true;
-        _duration = Duration.zero;
-      });
-      _pulse.repeat(reverse: true);
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) return;
-        setState(() {
-          _duration = Duration(seconds: _duration.inSeconds + 1);
-        });
-      });
+      _currentPath = filePath;
+      if (!mounted) return; // dispose() saves the clip.
+      _setRecording(true);
     } catch (e) {
       debugPrint('Journal mic start failed: $e');
+      try {
+        await _recorder.cancel();
+      } catch (_) {}
+      if (mounted) {
+        await showMediaErrorDialog(
+          context,
+          title: 'Couldn\'t start recording',
+          message:
+              'The microphone may be in use by another app. Close it and try again.',
+        );
+      }
+    } finally {
+      _starting = false;
+      if (mounted) setState(() {});
     }
   }
 
   Future<void> _stop() async {
     if (_stopping || !_isRecording) return;
     _stopping = true;
-    _timer?.cancel();
-    _pulse.stop();
+    final fallbackPath = _currentPath;
+    _setRecording(false);
+    String? path;
     try {
-      final path = await _recorder.stop();
-      if (path != null) {
-        widget.onRecordingComplete(
-          EnhancedAudioModel(
-            filePath: path,
-            fileName: path.replaceAll('\\', '/').split('/').last,
-            createdAt: DateTime.now(),
-            durationMs: _duration.inMilliseconds,
-            fileSizeBytes: 0,
-            format: 'wav',
-            bitRate: 128000,
-            sampleRate: 44100,
-            channels: 1,
-            title: 'Journal Recording',
-            description: 'Journal audio capture',
-            tags: const ['journal', 'session'],
-            category: 'session',
-          ),
-        );
-      }
+      path = await _recorder.stop().timeout(_stopTimeout);
     } catch (e) {
+      // A hung or failed stop must never leave the button stuck.
       debugPrint('Journal mic stop failed: $e');
+      try {
+        await _recorder.cancel().timeout(_stopTimeout);
+      } catch (_) {}
     } finally {
       _stopping = false;
-      if (mounted) {
-        setState(() => _isRecording = false);
-      }
     }
+    await _deliver(path ?? fallbackPath, notify: true);
+  }
+
+  Future<void> _deliver(
+    String? path, {
+    required bool notify,
+    bool interrupted = false,
+  }) async {
+    _currentPath = null;
+    final durationMs = _stopwatch.elapsedMilliseconds;
+    final file = path == null || path.isEmpty ? null : File(path);
+    final size = file != null && await file.exists() ? await file.length() : 0;
+    // WAV/M4A headers alone are a few hundred bytes — nothing was captured.
+    if (file == null || size < 1024) {
+      if (file != null && await file.exists()) {
+        try {
+          await file.delete();
+        } catch (_) {}
+      }
+      if (notify && mounted) {
+        await showMediaErrorDialog(
+          context,
+          title: 'Nothing recorded',
+          message: interrupted
+              ? 'Recording was interrupted before any audio was captured.'
+              : 'No audio was captured. Check that your microphone works and try again.',
+        );
+      }
+      return;
+    }
+    widget.onRecordingComplete(
+      EnhancedAudioModel(
+        filePath: file.path,
+        fileName: file.path.replaceAll('\\', '/').split('/').last,
+        createdAt: DateTime.now(),
+        durationMs: durationMs,
+        fileSizeBytes: size,
+        format: _currentFormat,
+        bitRate: _currentFormat == 'm4a' ? 96000 : 128000,
+        sampleRate: 44100,
+        channels: 1,
+        title: 'Journal Recording',
+        description: 'Journal audio capture',
+        tags: const ['journal', 'session'],
+        category: 'session',
+      ),
+    );
+    if (interrupted && notify && mounted) {
+      showAppSnack(context, text: 'Recording was interrupted — clip saved');
+    }
+  }
+
+  String _elapsedLabel() {
+    final secs = _stopwatch.elapsed.inSeconds;
+    return '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}';
   }
 
   @override
@@ -1385,25 +1620,99 @@ class _JournalMicButtonState extends State<_JournalMicButton>
         final scale = _isRecording ? 1 + (_pulse.value * 0.08) : 1.0;
         return Transform.scale(
           scale: scale,
-          child: Material(
-            color: _isRecording ? AppColorPalette.error : base,
-            borderRadius: BorderRadius.circular(AppUiSizes.radiusSm),
-            child: InkWell(
-              onTap: _toggle,
+          child: Tooltip(
+            message: _isRecording
+                ? 'Stop recording (${_elapsedLabel()})'
+                : 'Record a voice note',
+            child: Material(
+              color: _isRecording ? AppColorPalette.error : base,
               borderRadius: BorderRadius.circular(AppUiSizes.radiusSm),
-              child: SizedBox(
-                width: 48,
-                height: 48,
-                child: Icon(
-                  _isRecording ? Icons.stop_rounded : Icons.mic_none_rounded,
-                  color: Colors.white,
-                  size: 22,
+              child: InkWell(
+                onTap: _toggle,
+                borderRadius: BorderRadius.circular(AppUiSizes.radiusSm),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: _starting
+                      ? const Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          ),
+                        )
+                      : _isRecording
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.stop_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                            Text(
+                              _elapsedLabel(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        )
+                      : const Icon(
+                          Icons.mic_none_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
                 ),
               ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// Unfinished tasks from earlier days, pinned on today until ticked off.
+class _CarriedTasks extends StatelessWidget {
+  final List<JournalEntryModel> tasks;
+  final double maxHeight;
+  const _CarriedTasks({required this.tasks, required this.maxHeight});
+
+  @override
+  Widget build(BuildContext context) {
+    if (tasks.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: max(72.0, maxHeight)),
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(
+          AppUiSizes.lg,
+          AppUiSizes.md,
+          AppUiSizes.lg,
+          0,
+        ),
+        children: [
+          Text(
+            'Open tasks · ${tasks.length}',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: AppColorPalette.grey700,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppUiSizes.xs),
+          for (final task in tasks) ...[
+            _TaskTile(entry: task, showDate: true),
+            const SizedBox(height: AppUiSizes.xs),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -1470,7 +1779,11 @@ class _QuoteTile extends StatelessWidget {
   final VoidCallback onCite;
   final VoidCallback? onCollapse;
 
-  const _QuoteTile({required this.entry, required this.onCite, this.onCollapse});
+  const _QuoteTile({
+    required this.entry,
+    required this.onCite,
+    this.onCollapse,
+  });
 
   Future<void> _randomize(BuildContext context) async {
     final day = entry.createdAt;
@@ -1493,71 +1806,98 @@ class _QuoteTile extends StatelessWidget {
             final about =
                 (current.metadata['aboutAuthor'] as String?)?.trim() ?? '';
             final imageIndex = current.metadata['imageIndex'] as int?;
+            final imageAsset = _imageAssetOf(current);
 
             return AlertDialog(
               contentPadding: const EdgeInsets.all(16),
               content: SizedBox(
                 width: 340,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      author,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Center(
-                      child: imageIndex != null && imageIndex > 0
-                          ? MotivationIconWidget(
-                              imageIndex: imageIndex,
-                              size: 96,
-                            )
-                          : Icon(
-                              Icons.format_quote,
-                              size: 64,
-                              color: scheme.primary,
-                            ),
-                    ),
-                    if (about.isNotEmpty) ...[
-                      const SizedBox(height: 12),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        about,
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        author,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
-                    ],
-                    const SizedBox(height: 12),
-                    Text(
-                      current.text ?? '',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        fontStyle: FontStyle.italic,
+                      const SizedBox(height: 12),
+                      Center(
+                        child: imageAsset != null
+                            ? Tooltip(
+                                message: 'Open the page',
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    AppUiSizes.radiusSm,
+                                  ),
+                                  onTap: () => _openPageCard(context, current),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(
+                                      AppUiSizes.radiusSm,
+                                    ),
+                                    child: Image.asset(
+                                      imageAsset,
+                                      width: 120,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => Icon(
+                                        Icons.menu_book_outlined,
+                                        size: 64,
+                                        color: scheme.primary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : imageIndex != null && imageIndex > 0
+                            ? MotivationIconWidget(
+                                imageIndex: imageIndex,
+                                size: 96,
+                              )
+                            : Icon(
+                                Icons.format_quote,
+                                size: 64,
+                                color: scheme.primary,
+                              ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            final next =
-                                await JournalService.randomizeDailyQuote(
-                                  day: current.createdAt,
-                                );
-                            if (next == null) return;
-                            setDialogState(() => current = next);
-                          },
-                          icon: const Icon(Icons.casino_outlined),
-                          label: const Text('Random'),
-                        ),
-                        const Spacer(),
-                        TextButton(
-                          onPressed: () => Navigator.of(dialogContext).pop(),
-                          child: const Text('Close'),
+                      if (about.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          about,
+                          style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ],
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      Text(
+                        current.text ?? '',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final next =
+                                  await JournalService.randomizeDailyQuote(
+                                    day: current.createdAt,
+                                  );
+                              if (next == null) return;
+                              setDialogState(() => current = next);
+                            },
+                            icon: const Icon(Icons.casino_outlined),
+                            label: const Text('Random'),
+                          ),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: () => Navigator.of(dialogContext).pop(),
+                            child: const Text('Close'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -1567,10 +1907,35 @@ class _QuoteTile extends StatelessWidget {
     );
   }
 
+  /// Book page quotes: the page as a card, image first, tap for the full text.
+  static Future<void> _openPageCard(
+    BuildContext context,
+    JournalEntryModel entry,
+  ) {
+    final imageAsset = _imageAssetOf(entry);
+    if (imageAsset == null) return Future.value();
+    final fullText = (entry.metadata['fullText'] as String?)?.trim() ?? '';
+    final author = (entry.metadata['author'] as String?)?.trim() ?? '';
+    return showImageCardDialog(
+      context: context,
+      imageAsset: imageAsset,
+      title: author.isEmpty ? 'Quote' : author,
+      subtitle: (entry.metadata['aboutAuthor'] as String?)?.trim(),
+      description: fullText.isEmpty ? (entry.text ?? '') : fullText,
+    );
+  }
+
+  /// Bundled miniature for book page quotes (`metadata.imageAsset`).
+  static String? _imageAssetOf(JournalEntryModel entry) {
+    final value = (entry.metadata['imageAsset'] as String?)?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = AppColorPalette.error;
+    final imageAsset = _imageAssetOf(entry);
     return Material(
       color: const Color(0xFFFFE4EC),
       borderRadius: BorderRadius.circular(AppUiSizes.radiusMd),
@@ -1597,6 +1962,23 @@ class _QuoteTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppUiSizes.sm),
+              if (imageAsset != null) ...[
+                InkWell(
+                  borderRadius: BorderRadius.circular(4),
+                  onTap: () => _openPageCard(context, entry),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Image.asset(
+                      imageAsset,
+                      width: 44,
+                      height: 65,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppUiSizes.sm),
+              ],
               Expanded(
                 child: Text(
                   entry.text ?? '',
@@ -1684,7 +2066,7 @@ class _TextTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (rogueCard != null) ...[
-            _JournalRogueCardMini(card: rogueCard),
+            CollectibleCardMini(card: rogueCard),
             const SizedBox(width: AppUiSizes.sm),
           ],
           Expanded(
@@ -1698,6 +2080,8 @@ class _TextTile extends StatelessWidget {
           ),
         ],
       );
+    } else if (JournalService.isTask(entry)) {
+      return _TaskTile(entry: entry);
     } else {
       body = Text(
         entry.text ?? '',
@@ -1719,32 +2103,67 @@ class _TextTile extends StatelessWidget {
   }
 }
 
-/// Tiny collectible preview shown beside a Rogue challenge journal line.
-class _JournalRogueCardMini extends StatelessWidget {
-  final CatalogCard card;
-  const _JournalRogueCardMini({required this.card});
-
-  static const double _width = 48;
+/// A journal task: tap the box (or the row) to tick it off / reopen it.
+/// Open tasks from earlier days are also listed on today until done.
+class _TaskTile extends StatelessWidget {
+  final JournalEntryModel entry;
+  final bool showDate;
+  const _TaskTile({required this.entry, this.showDate = false});
 
   @override
   Widget build(BuildContext context) {
-    final height = _width / CollectibleCardLayout.aspectRatio;
-    const sourceWidth = 96.0;
-    final sourceHeight = sourceWidth / CollectibleCardLayout.aspectRatio;
-    return SizedBox(
-      width: _width,
-      height: height,
-      child: FittedBox(
-        fit: BoxFit.contain,
-        child: SizedBox(
-          width: sourceWidth,
-          height: sourceHeight,
-          child: Material(
-            elevation: 2,
-            shadowColor: Colors.black45,
-            borderRadius: BorderRadius.circular(AppUiSizes.radiusSm),
-            clipBehavior: Clip.antiAlias,
-            child: CollectibleCardTile(card: card, forceRevealContents: true),
+    final theme = Theme.of(context);
+    final done = JournalService.isTaskDone(entry);
+    final accent = theme.primaryColor;
+    final created = entry.createdAt;
+    return Material(
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(AppUiSizes.radiusMd),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppUiSizes.radiusMd),
+        onTap: () => JournalService.setTaskDone(entry, !done),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppUiSizes.sm,
+            vertical: AppUiSizes.sm,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                done
+                    ? Icons.check_box_rounded
+                    : Icons.check_box_outline_blank_rounded,
+                size: 22,
+                color: done ? accent : AppColorPalette.grey700,
+              ),
+              const SizedBox(width: AppUiSizes.sm),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        entry.text ?? '',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          height: 1.35,
+                          decoration: done ? TextDecoration.lineThrough : null,
+                          color: done ? AppColorPalette.grey700 : null,
+                        ),
+                      ),
+                      if (showDate)
+                        Text(
+                          'since ${created.month}/${created.day}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: AppColorPalette.grey700,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

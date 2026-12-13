@@ -17,6 +17,9 @@ class CollectibleCardTile extends StatelessWidget {
   /// Always show real art (e.g. create-reward preview).
   final bool forceRevealContents;
 
+  /// Photo / heatmap previews: fill the face and hide title, points, icons.
+  final bool artOnly;
+
   const CollectibleCardTile({
     super.key,
     required this.card,
@@ -24,6 +27,7 @@ class CollectibleCardTile extends StatelessWidget {
     this.availablePoints,
     this.overrideLocalImagePath,
     this.forceRevealContents = false,
+    this.artOnly = false,
   });
 
   @override
@@ -33,8 +37,15 @@ class CollectibleCardTile extends StatelessWidget {
         ? true
         : availablePoints! >= card.pointsCost;
     final revealed = forceRevealContents || revealCollectibleContents(card);
+    final localPath = overrideLocalImagePath ?? card.localImagePath;
+    final hasPaintedArt =
+        (localPath != null && localPath.isNotEmpty) ||
+        (card.imageAsset != null && card.imageAsset!.isNotEmpty) ||
+        (card.imageIndex != null && card.imageIndex! > 0);
     final fullBleed =
-        revealed && CollectibleCardLayout.isFullBleedAsset(card.imageAsset);
+        revealed &&
+        (CollectibleCardLayout.isFullBleedAsset(card.imageAsset) ||
+            (artOnly && hasPaintedArt));
     final radius = BorderRadius.circular(AppUiSizes.radiusMd);
 
     return InkWell(
@@ -158,31 +169,33 @@ class CollectibleCardTile extends StatelessWidget {
             overrideLocalImagePath: overrideLocalImagePath,
             revealContents: revealed,
           ),
-          Positioned(
-            top: AppUiSizes.xs,
-            right: AppUiSizes.xs,
-            child: CollectibleCardStatusIcons(
-              card: card,
-              revealed: revealed,
-              chip: true,
+          if (!artOnly) ...[
+            Positioned(
+              top: AppUiSizes.xs,
+              right: AppUiSizes.xs,
+              child: CollectibleCardStatusIcons(
+                card: card,
+                revealed: revealed,
+                chip: true,
+              ),
             ),
-          ),
-          Positioned(
-            left: AppUiSizes.xs,
-            right: AppUiSizes.xs,
-            bottom: AppUiSizes.xs,
-            child: Row(
-              children: [
-                Flexible(child: CollectibleCardTitlePill(card.title)),
-                const SizedBox(width: AppUiSizes.xs),
-                CollectibleCardPointsLabel(
-                  card: card,
-                  canAfford: canAfford,
-                  overArt: true,
-                ),
-              ],
+            Positioned(
+              left: AppUiSizes.xs,
+              right: AppUiSizes.xs,
+              bottom: AppUiSizes.xs,
+              child: Row(
+                children: [
+                  Flexible(child: CollectibleCardTitlePill(card.title)),
+                  const SizedBox(width: AppUiSizes.xs),
+                  CollectibleCardPointsLabel(
+                    card: card,
+                    canAfford: canAfford,
+                    overArt: true,
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

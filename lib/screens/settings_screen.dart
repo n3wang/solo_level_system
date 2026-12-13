@@ -28,6 +28,7 @@ import 'package:solo_level_system/services/solo_sync_service.dart';
 import 'package:solo_level_system/services/token_store.dart';
 import 'package:solo_level_system/services/desktop_shell_service.dart';
 import 'package:solo_level_system/widgets/desktop/hotkey_capture_field.dart';
+import 'package:solo_level_system/widgets/friends/friend_sharing_table.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 class SettingsScreen extends StatefulWidget {
@@ -1028,93 +1029,176 @@ class _SettingsScreenState extends State<SettingsScreen>
   }
 
   Widget _buildAccountTab() {
+    final session = AccountSession.instance;
     return ValueListenableBuilder<bool>(
-      valueListenable: AccountSession.instance.loggedIn,
+      valueListenable: session.loggedIn,
       builder: (context, loggedIn, _) {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
             _buildSectionHeader('Account'),
-            ListTile(
-              title: Text(loggedIn ? 'Signed in' : 'Guest'),
-              subtitle: Text(
-                loggedIn
-                    ? [
-                        AccountSession.instance.email.value,
-                        AccountSession.instance.handle.value,
-                      ].where((s) => s != null && s.isNotEmpty).join(' · ')
-                    : (AccountSession.instance.email.value?.isNotEmpty == true
-                          ? 'Last account: ${AccountSession.instance.email.value}'
-                          : 'Data stays on this device until you sign in'),
-              ),
-            ),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Remember me'),
-              subtitle: const Text('Stay signed in on this device'),
-              value: _rememberMe,
-              onChanged: (value) async {
-                final next = value ?? true;
-                setState(() => _rememberMe = next);
-                await TokenStore.setRememberMe(next);
-                AccountSession.instance.rememberMe.value = next;
-              },
-            ),
             if (_accountBusy) const LinearProgressIndicator(),
-            if (!loggedIn) ...[
-              TextField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'Email'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Password'),
-              ),
-              if (_showSignUp) ...[
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _confirmController,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Confirm password',
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _accountBusy
-                    ? null
-                    : () => _submitAccount(signUp: _showSignUp),
-                child: Text(_showSignUp ? 'Create account' : 'Log in'),
-              ),
-              TextButton(
-                onPressed: _accountBusy
-                    ? null
-                    : () => setState(() => _showSignUp = !_showSignUp),
-                child: Text(
-                  _showSignUp
-                      ? 'Have an account? Log in'
-                      : 'Need an account? Sign up',
-                ),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _accountBusy ? null : _googleSignIn,
-                icon: const Icon(Icons.login),
-                label: const Text('Continue with Google'),
-              ),
-            ] else
-              FilledButton(
-                onPressed: _accountBusy ? null : _logout,
-                child: const Text('Log out'),
-              ),
+            if (loggedIn) ..._buildSignedInAccount() else ..._buildSignInForm(),
           ],
         );
       },
     );
+  }
+
+  List<Widget> _buildSignedInAccount() {
+    final session = AccountSession.instance;
+    return [
+      AnimatedBuilder(
+        animation: Listenable.merge([
+          session.email,
+          session.handle,
+          session.provider,
+          session.displayName,
+          session.photoUrl,
+        ]),
+        builder: (context, _) {
+          final email = session.email.value ?? '';
+          final handle = session.handle.value ?? '';
+          final name = session.displayName.value ?? '';
+          final photo = session.photoUrl.value;
+          final initial = (name.isNotEmpty ? name : email).isNotEmpty
+              ? (name.isNotEmpty ? name : email)[0].toUpperCase()
+              : '?';
+          final method = switch (session.provider.value) {
+            'google' => 'Signed in with Google',
+            'email' => 'Signed in with email',
+            _ => 'Signed in',
+          };
+          return Card(
+            margin: const EdgeInsets.symmetric(vertical: 8),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundImage: photo != null ? NetworkImage(photo) : null,
+                    child: photo == null
+                        ? Text(
+                            initial,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name.isNotEmpty ? name : email,
+                          style: Theme.of(context).textTheme.titleMedium,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (name.isNotEmpty && email.isNotEmpty)
+                          Text(email, overflow: TextOverflow.ellipsis),
+                        if (handle.isNotEmpty) Text('/u/$handle'),
+                        const SizedBox(height: 4),
+                        Text(
+                          method,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+      const SizedBox(height: 8),
+      FilledButton.icon(
+        onPressed: _accountBusy ? null : _logout,
+        icon: const Icon(Icons.logout),
+        label: const Text('Log out'),
+      ),
+      const SizedBox(height: 8),
+      _buildSectionHeader('Sharing with friends'),
+      const FriendSharingTable(),
+    ];
+  }
+
+  List<Widget> _buildSignInForm() {
+    final lastEmail = AccountSession.instance.email.value;
+    return [
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Guest'),
+        subtitle: Text(
+          lastEmail?.isNotEmpty == true
+              ? 'Last account: $lastEmail'
+              : 'Data stays on this device until you sign in',
+        ),
+      ),
+      CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Remember me'),
+        subtitle: const Text('Stay signed in on this device'),
+        value: _rememberMe,
+        onChanged: (value) async {
+          final next = value ?? true;
+          setState(() => _rememberMe = next);
+          await TokenStore.setRememberMe(next);
+          AccountSession.instance.rememberMe.value = next;
+        },
+      ),
+      if (AuthService.googleSignInSupported) ...[
+        OutlinedButton.icon(
+          onPressed: _accountBusy ? null : _googleSignIn,
+          icon: const Icon(Icons.login),
+          label: const Text('Continue with Google'),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 8),
+          child: Text(
+            'New here? An account is created the first time you continue '
+            'with Google.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        const Divider(),
+      ],
+      TextField(
+        controller: _emailController,
+        keyboardType: TextInputType.emailAddress,
+        decoration: const InputDecoration(labelText: 'Email'),
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _passwordController,
+        obscureText: true,
+        decoration: const InputDecoration(labelText: 'Password'),
+      ),
+      if (_showSignUp) ...[
+        const SizedBox(height: 8),
+        TextField(
+          controller: _confirmController,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Confirm password'),
+        ),
+      ],
+      const SizedBox(height: 16),
+      FilledButton(
+        onPressed: _accountBusy
+            ? null
+            : () => _submitAccount(signUp: _showSignUp),
+        child: Text(_showSignUp ? 'Create account' : 'Log in'),
+      ),
+      TextButton(
+        onPressed: _accountBusy
+            ? null
+            : () => setState(() => _showSignUp = !_showSignUp),
+        child: Text(
+          _showSignUp ? 'Have an account? Log in' : 'Need an account? Sign up',
+        ),
+      ),
+    ];
   }
 
   Future<void> _submitAccount({required bool signUp}) async {

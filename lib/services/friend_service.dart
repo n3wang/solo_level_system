@@ -116,24 +116,103 @@ class FriendService {
     return cached is Map ? _stringKeys(cached) : null;
   }
 
+  /// Sharing flags I control toward each friend, as the server names them.
+  /// Adding a new kind of sharing = a server field + an entry here (and a
+  /// column in FriendSharingTable).
+  static const sharingFields = [
+    'shareFocusSessions',
+    'shareWorkoutSessions',
+    'shareJournal',
+    'shareProjectNames',
+  ];
+
+  /// Updates what I share with one friend. Only the flags passed change.
   Future<bool> updateSharing(
     String friendUserId, {
-    required bool shareFocusSessions,
-    required bool shareWorkoutSessions,
-    required bool shareJournal,
-  }) async {
+    bool? shareFocusSessions,
+    bool? shareWorkoutSessions,
+    bool? shareJournal,
+    bool? shareProjectNames,
+  }) =>
+      updateSharingFields(friendUserId, {
+        if (shareFocusSessions != null) 'shareFocusSessions': shareFocusSessions,
+        if (shareWorkoutSessions != null) 'shareWorkoutSessions': shareWorkoutSessions,
+        if (shareJournal != null) 'shareJournal': shareJournal,
+        if (shareProjectNames != null) 'shareProjectNames': shareProjectNames,
+      });
+
+  /// Partial update for one friend, keyed by [sharingFields] names.
+  Future<bool> updateSharingFields(
+    String friendUserId,
+    Map<String, bool> changes,
+  ) async {
+    if (changes.isEmpty) return true;
     try {
       final response = await _client.put(
         '/api/friends/${Uri.encodeComponent(friendUserId)}/sharing',
-        {
-          'shareFocusSessions': shareFocusSessions,
-          'shareWorkoutSessions': shareWorkoutSessions,
-          'shareJournal': shareJournal,
-        },
+        changes,
       );
-      return response.statusCode >= 200 && response.statusCode < 300;
+      final ok = response.statusCode >= 200 && response.statusCode < 300;
+      if (ok) await _patchCachedSharing({friendUserId}, changes);
+      return ok;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Same change for every friend, or for [friendUserIds] only.
+  Future<bool> updateSharingForAll(
+    Map<String, bool> changes, {
+    List<String>? friendUserIds,
+  }) async {
+    if (changes.isEmpty) return true;
+    try {
+      final response = await _client.put('/api/friends/sharing', {
+        ...changes,
+        if (friendUserIds != null) 'friendUserIds': friendUserIds,
+      });
+      final ok = response.statusCode >= 200 && response.statusCode < 300;
+      if (ok) await _patchCachedSharing(friendUserIds?.toSet(), changes);
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Keeps the cached friend list and details in step with a sharing change,
+  /// so screens show the new values offline. [ids] null means everyone.
+  Future<void> _patchCachedSharing(Set<String>? ids, Map<String, bool> changes) async {
+    final box = await _cache();
+    Map<String, dynamic> patch(Map<String, dynamic> friend) {
+      final current = friend['mySharing'];
+      return {
+        ...friend,
+        'mySharing': {
+          if (current is Map) ...current.map((k, v) => MapEntry(k.toString(), v)),
+          ...changes,
+        },
+      };
+    }
+
+    final cached = box.get(_listKey);
+    if (cached is List) {
+      await box.put(_listKey, [
+        for (final raw in cached.whereType<Map>())
+          () {
+            final friend = _stringKeys(raw);
+            final id = friend['userId']?.toString();
+            return ids == null || ids.contains(id) ? patch(friend) : friend;
+          }(),
+      ]);
+    }
+    final detailIds = ids ??
+        box.keys
+            .whereType<String>()
+            .where((k) => !k.startsWith('__') && !k.contains(':'))
+            .toList();
+    for (final id in detailIds) {
+      final detail = box.get(id);
+      if (detail is Map) await box.put(id, patch(_stringKeys(detail)));
     }
   }
 

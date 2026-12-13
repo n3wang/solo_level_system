@@ -79,46 +79,6 @@
       "title": "To Do",
       "cards": [
         {
-          "id": "f1d9bc53-96d5-4f9b-9e86-536aeee5fb3f",
-          "listId": "b3dd71b0-e835-4e17-a02b-d82c10654709",
-          "title": "Motivational cards for workout -> Card Model",
-          "description": "On the One should be able to create motivational cards and ",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "3dd64d6f-9bfb-4fb7-a11a-b8de0e5db074",
-              "title": "Actually move the the side buttons from the right to the top",
-              "checked": true
-            },
-            {
-              "id": "09bb8b4d-3b4a-42d0-b9b4-a71bd274129d",
-              "title": "Add zombies and fighting motivation packs for workout (unlockeable) -> Survival Situations of Manly etc",
-              "checked": false
-            },
-            {
-              "id": "8b93ffb4-67dc-423d-bb29-60eff731f0cb",
-              "title": "Implement model",
-              "checked": false
-            },
-            {
-              "id": "d2431584-d7ec-4bd6-876d-bb0d246474bc",
-              "title": "Create Castle in the Sky Room -> Codex Inspired Book",
-              "checked": false
-            },
-            {
-              "id": "aea6cc02-bf37-48e9-a509-7d0a258284a9",
-              "title": "Create Vampire/haunted Libraries Room",
-              "checked": false
-            }
-          ],
-          "comments": [
-            {
-              "id": "15e93875-7684-4c21-9bef-31d6c0886729",
-              "comment": "The user should allow for creating images (uploading images, optional) and have motivational cards, when viewing the motivanal card, the text shoudl appear overalying the image and the image should be fitting the width, the users shoudl be able to have an access to view all his motivational cards. Create and migrate the models required for self storing thes on  Hive"
-            }
-          ]
-        },
-        {
           "id": "e751cd0f-6225-4777-ab94-a40c8d2999b6",
           "listId": "b3dd71b0-e835-4e17-a02b-d82c10654709",
           "title": "Revision and usefulsenes of settings",
@@ -152,8 +112,49 @@
       "title": "Doing",
       "cards": [
         {
-          "id": "ba13d195-1b63-4332-9a00-9758e936db01",
+          "id": "f1d9bc53-96d5-4f9b-9e86-536aeee5fb3f",
           "listId": "125bd6ab-d32d-460e-9159-9c34b027ef62",
+          "title": "Motivational cards for workout -> Card Model",
+          "description": "On the One should be able to create motivational cards and ",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "3dd64d6f-9bfb-4fb7-a11a-b8de0e5db074",
+              "title": "Actually move the the side buttons from the right to the top",
+              "checked": true
+            },
+            {
+              "id": "09bb8b4d-3b4a-42d0-b9b4-a71bd274129d",
+              "title": "Add zombies and fighting motivation packs for workout (unlockeable) -> Survival Situations of Manly etc",
+              "checked": false
+            },
+            {
+              "id": "d2431584-d7ec-4bd6-876d-bb0d246474bc",
+              "title": "Create Castle in the Sky Room -> Codex Inspired Book",
+              "checked": false
+            },
+            {
+              "id": "aea6cc02-bf37-48e9-a509-7d0a258284a9",
+              "title": "The Book integration to be added",
+              "checked": false
+            }
+          ],
+          "comments": [
+            {
+              "id": "15e93875-7684-4c21-9bef-31d6c0886729",
+              "comment": "The user should allow for creating images (uploading images, optional) and have motivational cards, when viewing the motivanal card, the text shoudl appear overalying the image and the image should be fitting the width, the users shoudl be able to have an access to view all his motivational cards. Create and migrate the models required for self storing thes on  Hive"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
+      "title": "Done",
+      "cards": [
+        {
+          "id": "ba13d195-1b63-4332-9a00-9758e936db01",
+          "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
           "title": "Better journalling system",
           "description": "During workouts and during pomodoros. This is ok, but the important thing is that they are synced. \n\nIs time we sync the workout journalism system online. ",
           "labels": [],
@@ -170,13 +171,7 @@
             }
           ],
           "comments": []
-        }
-      ]
-    },
-    {
-      "id": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",
-      "title": "Done",
-      "cards": [
+        },
         {
           "id": "f1cd6349-04df-4c5b-9ca2-7a4e8da4d46b",
           "listId": "82f60a07-ae7a-4efa-8995-5cec62c12f1a",

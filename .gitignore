@@ -49,3 +49,8 @@ app.*.map.json
 .github/copilot-instructions.md
 .github/copilot-instructions.md
 .github/copilot-instructions.md
+
+# Local OAuth / signing credentials (never commit real secrets)
+/secrets/*
+!/secrets/*.example.json
+!/secrets/README.md

@@ -90,19 +90,6 @@ preprogrammed items
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 ## Unlock & onboarding
 
 - **Gate**: e.g. N completed Pomodoros, or M calendar days active, or “first week completed”—configurable Remote Config / constants later.
@@ -225,3 +212,9 @@ Target **60 FPS is not required**; target **smooth enough + low memory** over po
 _Legacy brainstorming (preserved snippets)_
 
 Maybe even have a dungeon to explore that can only be done in the last ~5 minutes; if skipped, characters still get stronger from normal training.
+
+
+### Web Client
+
+OAuth web client id / secret live in local `secrets/` (gitignored).  
+Set `AppEnvironment.googleServerClientId` to the Web client id (token audience).

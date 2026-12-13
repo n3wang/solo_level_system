@@ -2,18 +2,23 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
+import 'package:solo_level_system/constants/heatmap_layout.dart';
 import 'package:solo_level_system/models/exercise_model.dart';
+import 'package:solo_level_system/models/journal_entry_model.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
 import 'package:solo_level_system/models/workout_set_category_model.dart';
 import 'package:solo_level_system/models/workout_set_model.dart';
 import 'package:solo_level_system/screens/active_workout_session_screen.dart';
 import 'package:solo_level_system/screens/workout_summary_screen.dart';
-import 'package:solo_level_system/utils/workout_service.dart';
 import 'package:solo_level_system/utils/active_workout_persistence.dart';
+import 'package:solo_level_system/utils/journal_service.dart';
+import 'package:solo_level_system/utils/set_week_activity.dart';
+import 'package:solo_level_system/utils/workout_service.dart';
 import 'package:solo_level_system/widgets/common/index.dart';
+import 'package:solo_level_system/widgets/workout/set_week_heatmap.dart';
 import 'package:solo_level_system/widgets/workout_icon_widget.dart';
 
-class SetSessionSummaryScreen extends StatelessWidget {
+class SetSessionSummaryScreen extends StatefulWidget {
   final WorkoutSetCategoryModel setCategory;
   final String setLabel;
   final List<ExerciseModel> exercises;
@@ -28,11 +33,55 @@ class SetSessionSummaryScreen extends StatelessWidget {
   });
 
   @override
+  State<SetSessionSummaryScreen> createState() =>
+      _SetSessionSummaryScreenState();
+}
+
+class _SetSessionSummaryScreenState extends State<SetSessionSummaryScreen> {
+  late List<ExerciseModel> _exercises;
+  List<SetWeekActivity> _weeks = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _exercises = List<ExerciseModel>.from(widget.exercises);
+    _loadWeekActivity();
+  }
+
+  Future<void> _loadWeekActivity() async {
+    await JournalService.ensureBox();
+    if (!Hive.isBoxOpen('workoutSessions')) {
+      await Hive.openBox<WorkoutSessionModel>('workoutSessions');
+    }
+    if (!mounted) return;
+
+    final weeks = SetWeekActivityBuilder.build(
+      now: DateTime.now(),
+      weekCount: HeatmapLayout.weekStripMaxCount,
+      setId: widget.setCategory.id,
+      setName: widget.setCategory.name,
+      sessions: Hive.box<WorkoutSessionModel>('workoutSessions').values,
+      journalEntries: Hive.box<JournalEntryModel>(
+        JournalService.boxName,
+      ).values,
+    );
+    if (!mounted) return;
+    setState(() => _weeks = weeks);
+  }
+
+  int get _totalSets => _exercises.fold<int>(
+    0,
+    (sum, exercise) => sum + _planForExercise(exercise).setCount,
+  );
+
+  @override
   Widget build(BuildContext context) {
-    final planRows = exercises.map(_planForExercise).toList();
-    final totalSets = planRows.fold<int>(0, (sum, row) => sum + row.setCount);
+    final totalSets = _totalSets;
     final estMinLow = (totalSets * 2.5).round().clamp(5, 999);
     final estMinHigh = (totalSets * 4.0).round().clamp(estMinLow + 5, 999);
+    final setColor = AppColorPalette.colorForSetPosition(
+      widget.setCategory.position,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -42,56 +91,107 @@ class SetSessionSummaryScreen extends StatelessWidget {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                Text(
-                  'SET $setLabel',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.2,
-                    color: Theme.of(context).primaryColor,
+            child: ReorderableListView.builder(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              buildDefaultDragHandles: false,
+              header: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'SET ${widget.setLabel}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.2,
+                      color: Theme.of(context).primaryColor,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  setCategory.name,
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.setCategory.name,
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${exercises.length} exercises · ~$totalSets sets',
-                  style: TextStyle(fontSize: 15),
-                ),
-                Text(
-                  'Est. $estMinLow–$estMinHigh min',
-                  style: TextStyle(fontSize: 14),
-                ),
-                const SizedBox(height: 28),
-                Text(
-                  "Today's plan",
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColorPalette.grey800,
+                  const SizedBox(height: 8),
+                  Text(
+                    '${_exercises.length} exercise${_exercises.length == 1 ? '' : 's'} · ~$totalSets sets',
+                    style: const TextStyle(fontSize: 15),
                   ),
-                ),
-                const SizedBox(height: 12),
-                ...planRows.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final row = entry.value;
-                  return _PlanExerciseTile(
+                  Text(
+                    'Est. $estMinLow–$estMinHigh min',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                  const SizedBox(height: 20),
+                  SetWeekHeatmap(
+                    weeks: _weeks,
+                    color: setColor,
+                    onPhotoTap: (photo) =>
+                        showJournalPhotoPreview(context: context, photo: photo),
+                  ),
+                  const SizedBox(height: 28),
+                  Text(
+                    "Today's plan",
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppColorPalette.grey800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Swipe to remove · drag to reorder',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: AppColorPalette.grey800.withValues(alpha: 0.65),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_exercises.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'Add an exercise to this set before starting.',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColorPalette.grey800.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              itemCount: _exercises.length,
+              onReorderItem: _onReorder,
+              itemBuilder: (context, index) {
+                final exercise = _exercises[index];
+                final row = _planForExercise(exercise);
+                return Dismissible(
+                  key: ValueKey(exercise.id),
+                  direction: DismissDirection.endToStart,
+                  background: const _SwipeRemoveBackground(),
+                  confirmDismiss: (_) => _confirmRemove(exercise),
+                  onDismissed: (_) => _removeExercise(exercise),
+                  child: _PlanExerciseTile(
                     index: index + 1,
-                    exercise: row.exercise,
+                    exercise: exercise,
                     volumeLabel: row.volumeLabel,
                     muscleLabel: row.muscleLabel,
-                  );
-                }),
-              ],
+                    dragHandle: ReorderableDragStartListener(
+                      index: index,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Tooltip(
+                          message: 'Reorder',
+                          child: Icon(
+                            Icons.drag_handle,
+                            color: AppColorPalette.grey800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
           SafeArea(
@@ -103,7 +203,7 @@ class SetSessionSummaryScreen extends StatelessWidget {
                   PrimaryActionButton(
                     text: 'Begin Workout',
                     icon: Icons.play_arrow,
-                    onPressed: () => _beginWorkout(context),
+                    onPressed: _exercises.isEmpty ? null : _beginWorkout,
                   ),
                   const SizedBox(height: 8),
                   TextButton(
@@ -119,14 +219,55 @@ class SetSessionSummaryScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _beginWorkout(BuildContext context) async {
-    // A new Start replaces any previous in-progress pointer.
+  Future<bool> _confirmRemove(ExerciseModel exercise) async {
+    if (_exercises.length <= 1) {
+      showAppSnack(context, text: 'Keep at least one exercise');
+      return false;
+    }
+    return true;
+  }
+
+  void _onReorder(int oldIndex, int newIndex) {
+    if (oldIndex == newIndex) return;
+    setState(() {
+      final item = _exercises.removeAt(oldIndex);
+      _exercises.insert(newIndex, item);
+    });
+    _persistPlan();
+  }
+
+  void _removeExercise(ExerciseModel exercise) {
+    final index = _exercises.indexWhere((e) => e.id == exercise.id);
+    if (index < 0) return;
+    setState(() => _exercises.removeAt(index));
+    _persistPlan();
+    showAppSnack(context, text: 'Removed ${exercise.name}');
+  }
+
+  Future<void> _persistPlan() async {
+    widget.setCategory.exerciseIds = _exercises
+        .map((e) => e.id)
+        .toList(growable: true);
+    widget.setCategory.modifiedAt = DateTime.now();
+    try {
+      if (widget.setCategory.isInBox) {
+        await widget.setCategory.save();
+      }
+    } catch (_) {
+      // Category may already be closed; keep the in-memory plan.
+    }
+  }
+
+  Future<void> _beginWorkout() async {
+    if (_exercises.isEmpty) return;
+    await _persistPlan();
     await ActiveWorkoutPersistence.clearActive();
+    if (!mounted) return;
 
     final session = WorkoutSessionModel(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
-      routineId: setCategory.id,
-      routineName: setCategory.name,
+      routineId: widget.setCategory.id,
+      routineName: widget.setCategory.name,
       startTime: DateTime.now(),
       durationMinutes: 0,
       completedExerciseIds: [],
@@ -135,7 +276,10 @@ class SetSessionSummaryScreen extends StatelessWidget {
       status: 'active',
       totalSetsCompleted: 0,
       totalRepsCompleted: 0,
-      additionalData: {'setCategoryId': setCategory.id, 'setLabel': setLabel},
+      additionalData: {
+        'setCategoryId': widget.setCategory.id,
+        'setLabel': widget.setLabel,
+      },
     );
 
     final result = await Navigator.push<Object?>(
@@ -143,36 +287,39 @@ class SetSessionSummaryScreen extends StatelessWidget {
       MaterialPageRoute(
         builder: (context) => ActiveWorkoutSessionScreen(
           session: session,
-          exercises: exercises,
+          exercises: List<ExerciseModel>.from(_exercises),
           sequentialMode: true,
-          initialExerciseIndex: initialExerciseIndex,
+          initialExerciseIndex: widget.initialExerciseIndex.clamp(
+            0,
+            _exercises.length - 1,
+          ),
         ),
       ),
     );
 
-    if (!context.mounted) return;
+    if (!mounted) return;
 
     if (result is Map<String, dynamic> && result['paused'] == true) {
       Navigator.pop(context, {
         'paused': true,
         'session': session,
-        'exercises': exercises,
+        'exercises': List<ExerciseModel>.from(_exercises),
         'exerciseIndex': result['exerciseIndex'] as int? ?? 0,
-        'setCategoryId': setCategory.id,
+        'setCategoryId': widget.setCategory.id,
       });
       return;
     }
 
     if (result is Map<String, dynamic> && result['session'] != null) {
       try {
-        setCategory.lastPerformanceDate = DateTime.now();
-        setCategory.modifiedAt = DateTime.now();
-        await setCategory.save();
+        widget.setCategory.lastPerformanceDate = DateTime.now();
+        widget.setCategory.modifiedAt = DateTime.now();
+        await widget.setCategory.save();
       } catch (_) {
         // Category may already be closed; ignore
       }
 
-      if (!context.mounted) return;
+      if (!mounted) return;
 
       await Navigator.pushReplacement(
         context,
@@ -188,7 +335,6 @@ class SetSessionSummaryScreen extends StatelessWidget {
       return;
     }
 
-    // Discarded or cancelled — return to Sets
     Navigator.pop(context);
   }
 
@@ -269,72 +415,100 @@ class _ExercisePlanRow {
   });
 }
 
+class _SwipeRemoveBackground extends StatelessWidget {
+  const _SwipeRemoveBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: AppColorPalette.color1.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: const Icon(Icons.delete_outline, color: Colors.white),
+    );
+  }
+}
+
 class _PlanExerciseTile extends StatelessWidget {
   final int index;
   final ExerciseModel exercise;
   final String volumeLabel;
   final String muscleLabel;
+  final Widget dragHandle;
 
   const _PlanExerciseTile({
     required this.index,
     required this.exercise,
     required this.volumeLabel,
     required this.muscleLabel,
+    required this.dragHandle,
   });
 
   @override
   Widget build(BuildContext context) {
-    return BaseCard(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Card(
       margin: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          Text(
-            '$index.',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColorPalette.grey100,
-              borderRadius: BorderRadius.circular(8),
+      color: isDark
+          ? AppColorPalette.backgroundDarkSurface.withValues(alpha: 0.6)
+          : AppColorPalette.white.withValues(alpha: 0.8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+        child: Row(
+          children: [
+            Text(
+              '$index.',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: WorkoutIconWidget(
-                imageUrl: exercise.imageUrl,
-                size: 44,
-                backgroundColor: AppColorPalette.grey100,
-                placeholder: Icon(
-                  Icons.fitness_center,
-                  color: Theme.of(context).primaryColor,
-                  size: 22,
+            const SizedBox(width: 10),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColorPalette.grey100,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: WorkoutIconWidget(
+                  imageUrl: exercise.imageUrl,
+                  size: 44,
+                  backgroundColor: AppColorPalette.grey100,
+                  placeholder: Icon(
+                    Icons.fitness_center,
+                    color: Theme.of(context).primaryColor,
+                    size: 22,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  exercise.name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    exercise.name,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '$volumeLabel · $muscleLabel',
-                  style: TextStyle(fontSize: 13),
-                ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    '$volumeLabel · $muscleLabel',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            dragHandle,
+          ],
+        ),
       ),
     );
   }

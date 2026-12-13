@@ -2,13 +2,17 @@ class AppEnvironment {
   AppEnvironment._();
 
   /// Local vs deployed API. Flip this — no `--dart-define` needed.
-  static const bool isDev = true;
+  /// false = deployed apinet (https://apinet.l.l0l.in) for auth, sync,
+  /// profiles, guilds, friends, journal and share links.
+  static const bool isDev = false;
 
   static const String prodApiBaseUrl = 'https://apinet.l.l0l.in';
   static const String devApiBaseUrl = 'http://127.0.0.1:5292';
 
-  /// Web client id for Google ID tokens. Empty is fine until Google login is configured.
-  static const String googleServerClientId = '';
+  /// Web client id for Google ID tokens (`serverClientId` in google_sign_in).
+  /// Android/iOS OAuth clients are separate; this Web id is the token audience.
+  static const String googleServerClientId =
+      '6011918544-ufuu327664l36lbbnns4btnkqunkg00i.apps.googleusercontent.com';
 
   /// Local-only Identity user seeded by the API in Development.
   static const String devAccountEmail = 'developer@solo.local';

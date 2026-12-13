@@ -61,3 +61,130 @@ rooms:
       - Retro vibe, modern output.
       - Keep the beat, keep the pace.
       - Small wins stack fast.
+
+  - id: room-space-station
+    name: Space Station
+    description: Orbital control rooms and starfield windows for deep focus.
+    iconAssetPath: assets/images/album/al16-spaceship.png
+    trackRegex: '(?i)^lofi_(001|002|003|004|005)\.(mp3|wav|m4a|aac|ogg|flac)$'
+    visuals:
+      - assets/images/album/al16-spaceship.png
+      - assets/images/album/al04-spacecontrols.png
+      - assets/images/album/al04-spacedesign.png
+      - assets/images/album/al05-spaceexploration.png
+    phrases:
+      - Ground control: you're cleared for focus.
+      - One small step, then the next.
+      - Steady orbit, steady output.
+
+  - id: room-cozy-study
+    name: Cozy Study
+    description: Desk lamp, notebook and headphones for a calm study block.
+    iconAssetPath: assets/images/album/al1-lofigirl.png
+    trackRegex: '(?i)^lofi_(006|007|008|009|010)\.(mp3|wav|m4a|aac|ogg|flac)$'
+    visuals:
+      - assets/images/album/al1-lofigirl.png
+      - assets/images/album/al02-lofistudybook.png
+      - assets/images/album/an01_model0_working_1.gif
+      - assets/images/album/an02_model1_working_2.gif
+    phrases:
+      - One page at a time.
+      - Lamp on, notifications off.
+      - Quiet work adds up.
+
+  - id: room-haunted-house
+    name: Haunted House
+    description: Flashlights, ghosts and an old house at night.
+    iconAssetPath: assets/images/album/al06-haunted.png
+    trackRegex: '(?i)^lofi_(011|012|013|014|015)\.(mp3|wav|m4a|aac|ogg|flac)$'
+    visuals:
+      - assets/images/album/al06-haunted.png
+      - assets/images/album/al05-paranormal.png
+    phrases:
+      - Don't look back, keep going.
+      - Spooky quiet, sharp focus.
+      - Brave the next task.
+
+  - id: room-witch-library
+    name: Witch's Library
+    description: Gothic study with spellbooks, potions and endless shelves.
+    iconAssetPath: assets/images/album/al18-ghotic-studying.png
+    trackRegex: '(?i)^lofi_(016|017|018|019|020)\.(mp3|wav|m4a|aac|ogg|flac)$'
+    visuals:
+      - assets/images/album/al18-ghotic-studying.png
+      - assets/images/album/al18-ghotic-studying-2.png
+      - assets/images/album/al18-library-explorer.png
+    phrases:
+      - Study the spell, then cast it.
+      - Every book was read one page at a time.
+      - Brew patience, serve results.
+
+  - id: room-electronics-workshop
+    name: Electronics Workshop
+    description: Soldering irons and glowing monitors for hands-on builds.
+    iconAssetPath: assets/images/album/a07-elecctronics.png
+    trackRegex: '(?i)^lofi_(021|022|023|024|025)\.(mp3|wav|m4a|aac|ogg|flac)$'
+    visuals:
+      - assets/images/album/a07-elecctronics.png
+      - assets/images/album/al08-electronics.png
+    phrases:
+      - Solder one joint at a time.
+      - Debug calmly.
+      - Small circuits, big systems.
+
+  - id: room-neon-retro
+    name: Neon Retro
+    description: Synthwave neon, city lights and surreal late-night breaks.
+    iconAssetPath: assets/images/album/al09-80s.png
+    trackRegex: '(?i)^lofi_(026|027|028|029|030)\.(mp3|wav|m4a|aac|ogg|flac)$'
+    visuals:
+      - assets/images/album/al09-80s.png
+      - assets/images/album/an01_wiz_break_1.gif
+      - assets/images/album/an02_flowers_break_2.gif
+    phrases:
+      - Neon on, mind on.
+      - Ride the synth wave.
+      - Retro mood, fresh ideas.
+
+  - id: room-field-day
+    name: Field Day
+    description: Sunny track practice and summer breaks.
+    iconAssetPath: assets/images/album/al11-sports.png
+    trackRegex: '(?i)^lofi_(031|032|033|034)\.(mp3|wav|m4a|aac|ogg|flac)$'
+    visuals:
+      - assets/images/album/al11-sports.png
+      - assets/images/album/al12-sports.png
+      - assets/images/album/al13-commercial.png
+    phrases:
+      - Warm up, then sprint.
+      - Practice beats talent that doesn't practice.
+      - Hydrate and keep moving.
+
+  - id: room-high-seas
+    name: High Seas
+    description: Naval crew, deck work and open ocean.
+    iconAssetPath: assets/images/album/al20-navalcrewghibily.png
+    trackRegex: '(?i)^lofi_(035|036|037|038)\.(mp3|wav|m4a|aac|ogg|flac)$'
+    visuals:
+      - assets/images/album/al20-navalcrewghibily.png
+      - assets/images/album/al19-navalcrew.png
+    phrases:
+      - All hands on deck.
+      - Steady course, captain.
+      - Calm seas never made a skilled sailor.
+
+  - id: room-meme-lounge
+    name: Meme Lounge
+    description: Chaotic, wholesome and dramatic memes for a lighter session.
+    iconAssetPath: assets/images/album/al16-chaos.png
+    trackRegex: '(?i)^lofi_(039|040|041|042)\.(mp3|wav|m4a|aac|ogg|flac)$'
+    visuals:
+      - assets/images/album/al16-chaos.png
+      - assets/images/album/al10-willsmith.png
+      - assets/images/album/al14-vengeance.png
+      - assets/images/album/al15-happyplace.png
+      - assets/images/album/al16-wind.png
+    phrases:
+      - Embrace the chaos, finish the task.
+      - Find your happy place, then get to work.
+      - Main character energy.

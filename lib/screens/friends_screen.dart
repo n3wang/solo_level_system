@@ -1,19 +1,14 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:solo_level_system/screens/friend_detail_screen.dart';
 import 'package:solo_level_system/services/auth_service.dart';
 import 'package:solo_level_system/services/friend_service.dart';
 import 'package:solo_level_system/services/journal_share_service.dart';
 import 'package:solo_level_system/widgets/common/app_snack.dart';
-
-/// Camera QR scanning is only wired for phones; desktop/web paste the code.
-bool get _canScanQr => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+import 'package:solo_level_system/widgets/friends/friend_connect_panel.dart';
 
 class FriendsScreen extends StatefulWidget {
   const FriendsScreen({super.key});
@@ -95,15 +90,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                   child: Center(child: CircularProgressIndicator()),
                 )
               else if (_friends.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 40),
-                  child: Center(
-                    child: Text(
-                      'No friends yet — share your invite or add someone\'s code',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                )
+                FriendConnectPanel(onFriendAdded: _load)
               else
                 ..._friends.map(_buildFriendCard),
             ],
@@ -123,7 +110,9 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
     return Card(
       child: ListTile(
-        leading: CircleAvatar(child: Text(name.isEmpty ? '?' : name[0].toUpperCase())),
+        leading: CircleAvatar(
+          child: Text(name.isEmpty ? '?' : name[0].toUpperCase()),
+        ),
         title: Text(handle == null ? name : '$name  ·  @$handle'),
         subtitle: Text(subtitle),
         trailing: Text('${friend['totalMinutes'] ?? 0} min'),
@@ -150,7 +139,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
         Future<void> submit(String value) async {
           final code = value.trim();
           if (code.isEmpty) {
-            showAppSnack(dialogContext, text: 'Enter a friend code or link');
+            showAppSnack(dialogContext, text: 'Paste a link');
             return;
           }
           final result = await FriendService.instance.join(code);
@@ -159,11 +148,12 @@ class _FriendsScreenState extends State<FriendsScreen> {
             showAppSnack(dialogContext, text: result.error!);
             return;
           }
-          final friendName = result.data?['displayName']?.toString() ?? 'friend';
+          final friendName =
+              result.data?['displayName']?.toString() ?? 'friend';
           showAppSnack(
             dialogContext,
             text: result.data?['alreadyFriends'] == true
-                ? 'Already friends with $friendName'
+                ? 'Already friends'
                 : 'Added $friendName',
           );
           Navigator.of(dialogContext).pop(true);
@@ -177,25 +167,28 @@ class _FriendsScreenState extends State<FriendsScreen> {
               TextField(
                 controller: controller,
                 decoration: const InputDecoration(
-                  labelText: 'Friend code or invite link',
+                  labelText: 'Friend link',
+                  border: OutlineInputBorder(),
                 ),
-                textCapitalization: TextCapitalization.characters,
                 autofocus: true,
                 onSubmitted: submit,
               ),
-              if (_canScanQr) ...[
+              if (canScanFriendQr) ...[
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: () async {
-                    final scanned = await Navigator.of(dialogContext).push<String>(
-                      MaterialPageRoute(builder: (_) => const _QrScanScreen()),
+                    final scanned = await Navigator.of(dialogContext)
+                        .push<String>(
+                      MaterialPageRoute(
+                        builder: (_) => const FriendQrScanScreen(),
+                      ),
                     );
                     if (scanned == null || !dialogContext.mounted) return;
                     controller.text = scanned;
                     await submit(scanned);
                   },
                   icon: const Icon(Icons.qr_code_scanner),
-                  label: const Text('Scan QR'),
+                  label: const Text('Scan'),
                 ),
               ],
             ],
@@ -234,6 +227,7 @@ class _InviteSheet extends StatefulWidget {
 }
 
 class _InviteSheetState extends State<_InviteSheet> {
+  final _linkController = TextEditingController();
   FriendInvite? _invite;
   bool _loading = true;
 
@@ -243,10 +237,17 @@ class _InviteSheetState extends State<_InviteSheet> {
     _load(FriendService.instance.fetchInvite);
   }
 
+  @override
+  void dispose() {
+    _linkController.dispose();
+    super.dispose();
+  }
+
   Future<void> _load(Future<FriendInvite?> Function() fetch) async {
     setState(() => _loading = true);
     final invite = await fetch();
     if (!mounted) return;
+    if (invite != null) _linkController.text = invite.link;
     setState(() {
       if (invite != null) _invite = invite;
       _loading = false;
@@ -260,10 +261,8 @@ class _InviteSheetState extends State<_InviteSheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Get a new code?'),
-        content: const Text(
-          'Your current link and QR stop working. Existing friends are kept.',
-        ),
+        title: const Text('New code?'),
+        content: const Text('Old link and QR stop working.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -282,21 +281,12 @@ class _InviteSheetState extends State<_InviteSheet> {
   @override
   Widget build(BuildContext context) {
     final invite = _invite;
-    final theme = Theme.of(context);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('My friend invite', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(
-              'Anyone who scans or enters this becomes your friend.',
-              style: theme.textTheme.bodySmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
             if (_loading && invite == null)
               const Padding(
                 padding: EdgeInsets.all(48),
@@ -305,7 +295,7 @@ class _InviteSheetState extends State<_InviteSheet> {
             else if (invite == null)
               const Padding(
                 padding: EdgeInsets.all(48),
-                child: Text('Invite unavailable offline'),
+                child: Text('Invite unavailable'),
               )
             else ...[
               Container(
@@ -321,68 +311,39 @@ class _InviteSheetState extends State<_InviteSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-              SelectableText(
-                invite.code,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  letterSpacing: 4,
-                  fontFamily: 'monospace',
+              TextField(
+                readOnly: true,
+                controller: _linkController,
+                decoration: InputDecoration(
+                  isDense: true,
+                  labelText: 'Link',
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    tooltip: 'Copy',
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        ClipboardData(text: invite.link),
+                      );
+                      if (context.mounted) {
+                        showAppSnack(context, text: 'Copied');
+                      }
+                    },
+                    icon: const Icon(Icons.copy),
+                  ),
                 ),
               ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: invite.link));
-                        if (context.mounted) showAppSnack(context, text: 'Invite link copied');
-                      },
-                      icon: const Icon(Icons.link),
-                      label: const Text('Copy link'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _loading ? null : _confirmReset,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('New code'),
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _loading ? null : _confirmReset,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('New code'),
+                ),
               ),
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _QrScanScreen extends StatefulWidget {
-  const _QrScanScreen();
-
-  @override
-  State<_QrScanScreen> createState() => _QrScanScreenState();
-}
-
-class _QrScanScreenState extends State<_QrScanScreen> {
-  bool _handled = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Scan friend QR')),
-      body: MobileScanner(
-        onDetect: (capture) {
-          if (_handled) return;
-          final value = capture.barcodes
-              .map((b) => b.rawValue)
-              .firstWhere((v) => v != null && v.isNotEmpty, orElse: () => null);
-          if (value == null) return;
-          _handled = true;
-          Navigator.of(context).pop(value);
-        },
       ),
     );
   }

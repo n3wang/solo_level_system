@@ -56,6 +56,18 @@ class CardAcquisitionService {
     );
   }
 
+  /// Parses a room `trackRegex`. Dart's [RegExp] rejects the inline `(?i)`
+  /// flag used in rooms.yml, so a leading `(?i)` becomes `caseSensitive: false`.
+  static RegExp parseTrackRegex(String raw) {
+    var pattern = raw.trim();
+    var caseSensitive = true;
+    if (pattern.startsWith('(?i)')) {
+      pattern = pattern.substring(4);
+      caseSensitive = false;
+    }
+    return RegExp(pattern, caseSensitive: caseSensitive);
+  }
+
   /// Unlocks music cards whose filenames match the room's `trackRegex`.
   /// Does not spend points — they come with the room.
   static Future<int> grantRoomMusicBundle(CardModel roomCard) async {
@@ -63,7 +75,7 @@ class CardAcquisitionService {
     if (raw is! String || raw.trim().isEmpty) return 0;
     final RegExp regex;
     try {
-      regex = RegExp(raw);
+      regex = parseTrackRegex(raw);
     } catch (_) {
       return 0;
     }

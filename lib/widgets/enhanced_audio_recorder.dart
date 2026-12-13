@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'package:solo_level_system/utils/media_permissions.dart';
 import 'package:flutter/material.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:record/record.dart';
@@ -99,7 +100,21 @@ class _EnhancedAudioRecorderState extends State<EnhancedAudioRecorder>
       // Configure recording based on settings
       final config = _getRecordConfig();
 
-      await _recorder.start(config, path: filePath);
+      try {
+        await _recorder.start(config, path: filePath);
+      } catch (e) {
+        debugPrint('Audio recorder start failed: $e');
+        if (mounted) {
+          await showMediaErrorDialog(
+            context,
+            title: 'Couldn\'t start recording',
+            message:
+                'The microphone may be in use by another app. Close it and try again.',
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
 
       setState(() {
         _isRecording = true;

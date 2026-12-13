@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Deployed API (apinet), Google sign-in, sync -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Notification permissions -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -8,6 +11,8 @@
 
     <!-- Camera and storage permissions for image_picker -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Journal / session voice notes (record plugin) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
                      android:maxSdkVersion="32" />

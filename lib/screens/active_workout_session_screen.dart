@@ -228,7 +228,8 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     _defaultRestSeconds = (snap['defaultRestSeconds'] as num?)?.toInt() ?? 60;
     _useLetterSetLabels = snap['useLetterSetLabels'] as bool? ?? false;
 
-    final index = (snap['currentExerciseIndex'] as num?)?.toInt() ??
+    final index =
+        (snap['currentExerciseIndex'] as num?)?.toInt() ??
         widget.initialExerciseIndex;
     _currentExerciseIndex = index.clamp(
       0,
@@ -406,42 +407,59 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
                         minHeight: 4,
                       ),
                     )
-                  : TabBar(
-                      controller: _tabController,
-                      isScrollable: true,
-                      tabs: widget.exercises.map((exercise) {
-                        final completedSets = _completedSets[exercise.id] ?? 0;
-                        final totalSets =
-                            _exerciseSets[exercise.id]?.length ?? 0;
+                  : PreferredSize(
+                      preferredSize: const Size.fromHeight(48),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TabBar(
+                              controller: _tabController,
+                              isScrollable: true,
+                              tabs: widget.exercises.map((exercise) {
+                                final completedSets =
+                                    _completedSets[exercise.id] ?? 0;
+                                final totalSets =
+                                    _exerciseSets[exercise.id]?.length ?? 0;
 
-                        return Tab(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                exercise.name,
-                                style: TextStyle(fontSize: 12),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                '$completedSets/$totalSets',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: completedSets == totalSets
-                                      ? AppColorPalette.color2
-                                      : null,
-                                ),
-                              ),
-                            ],
+                                return Tab(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        exercise.name,
+                                        style: const TextStyle(fontSize: 12),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      Text(
+                                        '$completedSets/$totalSets',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: completedSets == totalSets
+                                              ? AppColorPalette.color2
+                                              : null,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
                           ),
-                        );
-                      }).toList(),
+                          IconButton(
+                            tooltip: 'Add exercise',
+                            onPressed: _showAddExerciseToSessionModal,
+                            icon: Icon(
+                              Icons.add,
+                              color: AppColorPalette.onPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
             ),
             body: Column(
               children: [
-                if (widget.sequentialMode && widget.exercises.length > 1)
-                  _buildExerciseSwapBar(),
+                if (widget.sequentialMode) _buildExerciseSwapBar(),
                 Expanded(
                   child: widget.sequentialMode
                       ? (widget.exercises.isEmpty
@@ -585,35 +603,12 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _buildExerciseHeader(exercise)),
-              const SizedBox(width: 8),
-              _buildAddExerciseButton(),
-            ],
-          ),
+          _buildExerciseHeader(exercise),
           SizedBox(height: 24),
           _buildExerciseInstructions(exercise),
           SizedBox(height: 24),
           _buildSetsTable(exercise, sets),
         ],
-      ),
-    );
-  }
-
-  Widget _buildAddExerciseButton() {
-    return Material(
-      color: AppColorPalette.color2.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: _showAddExerciseToSessionModal,
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          width: 48,
-          height: 92,
-          child: Icon(Icons.add, color: AppColorPalette.color2),
-        ),
       ),
     );
   }
@@ -701,6 +696,8 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
                         Expanded(
                           child: Text(
                             exercise.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.bold,
@@ -1635,21 +1632,24 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
               _buildExerciseSwapChip(i),
             ],
             const SizedBox(width: 8),
-            Material(
-              color: AppColorPalette.color2.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppUiSizes.buttonRadius),
-              child: InkWell(
-                onTap: _showAddExerciseToSessionModal,
+            Tooltip(
+              message: 'Add exercise',
+              child: Material(
+                color: AppColorPalette.color2.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(AppUiSizes.buttonRadius),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  child: Icon(
-                    Icons.add,
-                    color: AppColorPalette.color2,
-                    size: 22,
+                child: InkWell(
+                  onTap: _showAddExerciseToSessionModal,
+                  borderRadius: BorderRadius.circular(AppUiSizes.buttonRadius),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Icon(
+                      Icons.add,
+                      color: AppColorPalette.color2,
+                      size: 22,
+                    ),
                   ),
                 ),
               ),
@@ -1730,53 +1730,45 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
             0,
             widget.exercises.length - 1,
           )];
+    final unit = exercise?.measurementUnit;
     final canAdjustWeight =
-        exercise != null &&
-        exercise.measurementUnit != 'none' &&
-        exercise.measurementUnit != 'seconds';
+        exercise != null && unit != 'none' && unit != 'seconds';
     final maxWeight = exercise == null ? null : _maxWeightForExercise(exercise);
+    final weightLabel = unit == 'lbs' ? 'Weight (lbs)' : 'Weight (kg)';
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Row(
+      child: Column(
         children: [
-          Expanded(
-            child: _ShortcutStepper(
-              label: 'Reps',
-              onDecrease: exercise == null
-                  ? null
-                  : () => _adjustSelectedReps(exercise, -1),
-              onIncrease: exercise == null
-                  ? null
-                  : () => _adjustSelectedReps(exercise, 1),
-              decreaseTooltip: 'Decrease reps by 1',
-              increaseTooltip: 'Increase reps by 1',
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _ShortcutStepper(
-              label: 'Weight',
+          if (canAdjustWeight) ...[
+            _ShortcutStepper(
+              label: weightLabel,
               decreaseText: '−2.5',
               increaseText: '+2.5',
-              midText: maxWeight == null
+              midText: maxWeight == null ? null : _formatWeightInput(maxWeight),
+              onDecrease: () => _adjustSelectedWeight(exercise, -2.5),
+              onIncrease: () => _adjustSelectedWeight(exercise, 2.5),
+              onMid: maxWeight == null
                   ? null
-                  : _formatWeightInput(maxWeight),
-              onDecrease: canAdjustWeight
-                  ? () => _adjustSelectedWeight(exercise, -2.5)
-                  : null,
-              onIncrease: canAdjustWeight
-                  ? () => _adjustSelectedWeight(exercise, 2.5)
-                  : null,
-              onMid: canAdjustWeight && maxWeight != null
-                  ? () => _setSelectedWeight(exercise, maxWeight)
-                  : null,
+                  : () => _setSelectedWeight(exercise, maxWeight),
               decreaseTooltip: 'Decrease weight by 2.5',
               increaseTooltip: 'Increase weight by 2.5',
               midTooltip: maxWeight == null
                   ? null
                   : 'Set weight to max ${_formatWeightInput(maxWeight)}',
             ),
+            const SizedBox(height: 8),
+          ],
+          _ShortcutStepper(
+            label: 'Reps',
+            onDecrease: exercise == null
+                ? null
+                : () => _adjustSelectedReps(exercise, -1),
+            onIncrease: exercise == null
+                ? null
+                : () => _adjustSelectedReps(exercise, 1),
+            decreaseTooltip: 'Decrease reps by 1',
+            increaseTooltip: 'Increase reps by 1',
           ),
         ],
       ),
@@ -2420,13 +2412,13 @@ class _ShortcutStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final enabled =
-        onDecrease != null || onIncrease != null || onMid != null;
+    final enabled = onDecrease != null || onIncrease != null || onMid != null;
     final accent = AppColorPalette.color3;
     final radius = AppUiSizes.buttonRadius;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         border: Border.all(
           color: enabled ? AppColorPalette.grey300 : AppColorPalette.grey200,
@@ -2436,18 +2428,19 @@ class _ShortcutStepper extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: enabled
-                    ? AppColorPalette.grey800
-                    : AppColorPalette.textSecondary,
-              ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: enabled
+                  ? AppColorPalette.grey800
+                  : AppColorPalette.textSecondary,
             ),
           ),
+          const Spacer(),
           if (midText != null) ...[
             _stepButton(
               text: midText!,
@@ -2457,7 +2450,7 @@ class _ShortcutStepper extends StatelessWidget {
               radius: radius,
               outlined: true,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 6),
           ],
           _stepButton(
             text: decreaseText ?? '−',
@@ -2466,7 +2459,7 @@ class _ShortcutStepper extends StatelessWidget {
             accent: accent,
             radius: radius,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 6),
           _stepButton(
             text: increaseText ?? '+',
             onPressed: onIncrease,

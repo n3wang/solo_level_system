@@ -284,7 +284,7 @@ class CardContentSeedService {
         var bundledMusicCount = 0;
         if (trackRegexRaw.isNotEmpty) {
           try {
-            final regex = RegExp(trackRegexRaw);
+            final regex = CardAcquisitionService.parseTrackRegex(trackRegexRaw);
             bundledMusicCount = trackFilenames.where(regex.hasMatch).length;
           } catch (_) {
             bundledMusicCount = 0;

@@ -6,7 +6,9 @@ import 'package:solo_level_system/models/user_progress_model.dart';
 import 'package:solo_level_system/models/user_settings_model.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
 
-const int soloSnapshotSchemaVersion = 1;
+/// 1: whole-snapshot sync. 2: delta uploads with per-record `updatedAt` and
+/// per-field `fieldUpdatedAt` stamps from SyncChangeTracker (d005 phase 0).
+const int soloSnapshotSchemaVersion = 2;
 
 class SoloSnapshotCodec {
   static Map<String, dynamic> encode({

@@ -7,6 +7,7 @@ import 'package:solo_level_system/models/project_model.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
 import 'package:solo_level_system/models/workout_set_category_model.dart';
 import 'package:solo_level_system/services/journal_share_service.dart';
+import 'package:solo_level_system/utils/book_quote_service.dart';
 import 'package:solo_level_system/utils/card_repository.dart';
 import 'package:solo_level_system/utils/workout_motivation_service.dart';
 
@@ -19,6 +20,9 @@ class JournalService {
   static const String _scrollModeKey = 'journal_scroll_mode';
   static const String _visibilityKey = 'journal_visibility';
   static const String _pendingQuoteKey = 'journal_pending_quote';
+  static const String _taskModeKey = 'journal_task_mode';
+  static const String taskKey = 'task';
+  static const String taskDoneAtKey = 'taskDoneAt';
   static const String visibilityKey = 'visibility';
   static const String visibilityFriends = 'friends';
   static const String parentSessionIdKey = 'parentSessionId';
@@ -73,8 +77,54 @@ class JournalService {
     if (!Hive.isBoxOpen(_flagsBoxName)) {
       await Hive.openBox(_flagsBoxName);
     }
-    await Hive.box(_flagsBoxName)
-        .put(_visibilityKey, enabled ? visibilityFriends : 'solo');
+    await Hive.box(
+      _flagsBoxName,
+    ).put(_visibilityKey, enabled ? visibilityFriends : 'solo');
+  }
+
+  /// Composer "task mode": sent text becomes a task (checkbox) that stays
+  /// open — carried onto today — until it's ticked off.
+  static bool get taskModeEnabled {
+    if (!Hive.isBoxOpen(_flagsBoxName)) return false;
+    return Hive.box(_flagsBoxName).get(_taskModeKey, defaultValue: false)
+        as bool;
+  }
+
+  static Future<void> setTaskModeEnabled(bool enabled) async {
+    if (!Hive.isBoxOpen(_flagsBoxName)) {
+      await Hive.openBox(_flagsBoxName);
+    }
+    await Hive.box(_flagsBoxName).put(_taskModeKey, enabled);
+  }
+
+  static bool isTask(JournalEntryModel entry) =>
+      entry.isText && entry.metadata[taskKey] == true;
+
+  static bool isTaskDone(JournalEntryModel entry) =>
+      entry.metadata[taskDoneAtKey] != null;
+
+  static Future<void> setTaskDone(JournalEntryModel entry, bool done) async {
+    final next = Map<String, dynamic>.from(entry.metadata);
+    if (done) {
+      next[taskDoneAtKey] = DateTime.now().toIso8601String();
+    } else {
+      next.remove(taskDoneAtKey);
+    }
+    entry.metadata = next;
+    if (entry.isInBox) await entry.save();
+  }
+
+  /// Unfinished tasks created before [day], oldest first — shown on today
+  /// so they stick around until done.
+  static List<JournalEntryModel> openTasksBefore(DateTime day) {
+    if (!Hive.isBoxOpen(boxName)) return const [];
+    final start = dayOnly(day);
+    return Hive.box<JournalEntryModel>(boxName).values
+        .where(
+          (e) => isTask(e) && !isTaskDone(e) && e.createdAt.isBefore(start),
+        )
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
   }
 
   static bool isSharedWithFriends(JournalEntryModel entry) =>
@@ -85,8 +135,11 @@ class JournalService {
 
   /// Saves [entry] locally (always first), then — when "Friends" is on —
   /// stamps it and queues it for upload. The upload never blocks the save.
-  static Future<JournalEntryModel> _addUserEntry(JournalEntryModel entry) async {
-    final share = friendsVisibilityEnabled;
+  static Future<JournalEntryModel> _addUserEntry(
+    JournalEntryModel entry,
+  ) async {
+    // Tasks are personal to-dos (their done state lives only on device).
+    final share = friendsVisibilityEnabled && !isTask(entry);
     if (share) {
       entry.metadata = {...entry.metadata, visibilityKey: visibilityFriends};
     }
@@ -185,9 +238,9 @@ class JournalService {
     String? setCategoryId;
     final workoutId = workoutSessionIdOf(session);
     if (workoutId != null && Hive.isBoxOpen('workoutSessions')) {
-      final workout = Hive.box<WorkoutSessionModel>('workoutSessions').get(
-        workoutId,
-      );
+      final workout = Hive.box<WorkoutSessionModel>(
+        'workoutSessions',
+      ).get(workoutId);
       if (workout != null) {
         setCategoryId =
             workout.additionalData['setCategoryId'] as String? ??
@@ -248,11 +301,14 @@ class JournalService {
     }
 
     final day = DateTime.now();
-    final ordinal = entriesForDay(day)
-            .where((e) => e.isSession && e.source == 'workout')
-            .length +
+    final ordinal =
+        entriesForDay(
+          day,
+        ).where((e) => e.isSession && e.source == 'workout').length +
         1;
-    final trimmedName = routineName.trim().isEmpty ? 'Workout' : routineName.trim();
+    final trimmedName = routineName.trim().isEmpty
+        ? 'Workout'
+        : routineName.trim();
     final entry = JournalEntryModel(
       id: _newId(),
       type: 'session',
@@ -286,8 +342,9 @@ class JournalService {
   }) async {
     final existing = findByWorkoutSessionId(workoutSessionId);
     final safeMinutes = minutes < 1 ? 1 : minutes;
-    final trimmedName =
-        routineName.trim().isEmpty ? 'Workout' : routineName.trim();
+    final trimmedName = routineName.trim().isEmpty
+        ? 'Workout'
+        : routineName.trim();
 
     if (existing != null) {
       existing
@@ -325,6 +382,7 @@ class JournalService {
     required String text,
     String source = 'free',
     String? parentSessionId,
+    bool asTask = false,
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) {
@@ -336,7 +394,10 @@ class JournalService {
       createdAt: DateTime.now(),
       text: trimmed,
       source: source,
-      metadata: _metaWithParent(parentSessionId),
+      metadata: {
+        ..._metaWithParent(parentSessionId),
+        if (asTask) taskKey: true,
+      },
     );
     await registerDailyQuote(day: entry.createdAt);
     return _addUserEntry(entry);
@@ -523,7 +584,9 @@ class JournalService {
     final trimmedName = projectName?.trim();
     final day = DateTime.now();
     final ordinal =
-        entriesForDay(day).where((e) => e.isSession && e.source == source).length +
+        entriesForDay(
+          day,
+        ).where((e) => e.isSession && e.source == source).length +
         1;
     final metadata = <String, dynamic>{
       'fullyCompleted': fullyCompleted,
@@ -580,9 +643,8 @@ class JournalService {
       createdAt: DateTime(day.year, day.month, day.day, 0, 0, 1),
       text: raw['text']?.toString(),
       source: 'journal',
-      metadata: (raw['metadata'] as Map?)?.map(
-            (k, v) => MapEntry(k.toString(), v),
-          ) ??
+      metadata:
+          (raw['metadata'] as Map?)?.map((k, v) => MapEntry(k.toString(), v)) ??
           const {},
     );
   }
@@ -597,7 +659,9 @@ class JournalService {
     final existing = dailyQuoteFor(day);
     if (existing != null || !isSameDay(day, DateTime.now())) return existing;
 
-    final vm = WorkoutMotivationService.randomAcquiredQuote() ??
+    await BookQuoteService.ensureLoaded();
+    final vm =
+        WorkoutMotivationService.randomDailyQuote() ??
         WorkoutMotivationService.fallbackQuote;
     await _putPendingQuote(day, vm);
     return dailyQuoteFor(day);
@@ -619,14 +683,16 @@ class JournalService {
     final pending = dailyQuoteFor(day);
     if (pending == null) return;
     final box = await ensureBox();
-    await box.add(JournalEntryModel(
-      id: _newId(),
-      type: 'quote',
-      createdAt: pending.createdAt,
-      text: pending.text,
-      source: 'journal',
-      metadata: Map<String, dynamic>.from(pending.metadata),
-    ));
+    await box.add(
+      JournalEntryModel(
+        id: _newId(),
+        type: 'quote',
+        createdAt: pending.createdAt,
+        text: pending.text,
+        source: 'journal',
+        metadata: Map<String, dynamic>.from(pending.metadata),
+      ),
+    );
   }
 
   /// Replaces the day's quote with another random acquired quote.
@@ -634,7 +700,9 @@ class JournalService {
     required DateTime day,
   }) async {
     final current = dailyQuoteFor(day);
-    final next = WorkoutMotivationService.randomAcquiredQuote(
+    await BookQuoteService.ensureLoaded();
+    final next =
+        WorkoutMotivationService.randomDailyQuote(
           excludeQuote: current?.text,
           excludeItemId: current?.metadata['itemId'] as String?,
         ) ??
@@ -660,24 +728,28 @@ class JournalService {
       'author': vm.author,
       'aboutAuthor': vm.aboutAuthor,
       if (vm.imageIndex != null) 'imageIndex': vm.imageIndex,
+      if (vm.imageAsset != null) 'imageAsset': vm.imageAsset,
+      if (vm.fullText?.trim().isNotEmpty == true) 'fullText': vm.fullText,
     };
   }
 
   @Deprecated('Use ensureDailyQuote')
   static Future<JournalEntryModel?> addCampaignQuoteIfNeeded({
     required DateTime day,
-  }) =>
-      ensureDailyQuote(day: day);
+  }) => ensureDailyQuote(day: day);
 
   static List<JournalEntryModel> entriesForDay(DateTime day) {
     if (!Hive.isBoxOpen(boxName)) return const [];
     final box = Hive.box<JournalEntryModel>(boxName);
     final start = DateTime(day.year, day.month, day.day);
     final end = start.add(const Duration(days: 1));
-    final entries = box.values
-        .where((e) => !e.createdAt.isBefore(start) && e.createdAt.isBefore(end))
-        .toList()
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final entries =
+        box.values
+            .where(
+              (e) => !e.createdAt.isBefore(start) && e.createdAt.isBefore(end),
+            )
+            .toList()
+          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     return entries;
   }
 
@@ -705,15 +777,16 @@ class JournalService {
     }
     if (includeToday) keys.add(dayKey(DateTime.now()));
 
-    final days = keys.map((key) {
-      final parts = key.split('-');
-      return DateTime(
-        int.parse(parts[0]),
-        int.parse(parts[1]),
-        int.parse(parts[2]),
-      );
-    }).toList()
-      ..sort((a, b) => a.compareTo(b)); // oldest → newest for reverse lists
+    final days =
+        keys.map((key) {
+            final parts = key.split('-');
+            return DateTime(
+              int.parse(parts[0]),
+              int.parse(parts[1]),
+              int.parse(parts[2]),
+            );
+          }).toList()
+          ..sort((a, b) => a.compareTo(b)); // oldest → newest for reverse lists
     return days;
   }
 

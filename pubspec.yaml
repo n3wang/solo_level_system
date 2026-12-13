@@ -96,6 +96,7 @@ flutter:
     - assets/audio/lofi/
     - assets/audio/workouts/
     - assets/images/album/
+    - assets/images/book_pages/
     - assets/images/icon/
     - assets/images/tray/
     - assets/images/icon/workout_icons_sliced/

@@ -64,4 +64,28 @@ void main() {
     expect(JournalService.isPublished(shared), isFalse);
     expect(Hive.box('journalShare_outbox').get(shared.id), {'op': 'publish'});
   });
+
+  test('task mode: tasks stay open across days until done, never shared', () async {
+    await JournalService.setFriendsVisibilityEnabled(true);
+    final task = await JournalService.addText(text: 'buy chalk', asTask: true);
+    expect(JournalService.isTask(task), isTrue);
+    expect(JournalService.isTaskDone(task), isFalse);
+    expect(JournalService.isSharedWithFriends(task), isFalse);
+
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    expect(JournalService.openTasksBefore(tomorrow), [task]);
+
+    await JournalService.setTaskDone(task, true);
+    expect(JournalService.isTaskDone(task), isTrue);
+    expect(JournalService.openTasksBefore(tomorrow), isEmpty);
+
+    await JournalService.setTaskDone(task, false);
+    expect(JournalService.openTasksBefore(tomorrow), [task]);
+  });
+
+  test('task mode setting persists and defaults off', () async {
+    expect(JournalService.taskModeEnabled, isFalse);
+    await JournalService.setTaskModeEnabled(true);
+    expect(JournalService.taskModeEnabled, isTrue);
+  });
 }

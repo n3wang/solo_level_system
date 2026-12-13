@@ -28,6 +28,7 @@ class _FriendDetailScreenState extends State<FriendDetailScreen> {
   bool _shareFocusSessions = true;
   bool _shareWorkoutSessions = true;
   bool _shareJournal = true;
+  bool _shareProjectNames = true;
   List<Map<String, dynamic>> _journal = const [];
 
   @override
@@ -53,6 +54,7 @@ class _FriendDetailScreenState extends State<FriendDetailScreen> {
         _shareFocusSessions = mySharing['shareFocusSessions'] != false;
         _shareWorkoutSessions = mySharing['shareWorkoutSessions'] != false;
         _shareJournal = mySharing['shareJournal'] != false;
+        _shareProjectNames = mySharing['shareProjectNames'] != false;
       }
     });
   }
@@ -217,6 +219,15 @@ class _FriendDetailScreenState extends State<FriendDetailScreen> {
         ),
         OnOffToggleListTile(
           contentPadding: EdgeInsets.zero,
+          title: const Text('Share project names'),
+          subtitle: const Text('Off: focus sessions show without the project'),
+          value: _shareProjectNames,
+          onChanged: _shareFocusSessions
+              ? (value) => setState(() => _shareProjectNames = value)
+              : null,
+        ),
+        OnOffToggleListTile(
+          contentPadding: EdgeInsets.zero,
           title: const Text('Share workout sessions'),
           value: _shareWorkoutSessions,
           onChanged: (value) => setState(() => _shareWorkoutSessions = value),
@@ -244,6 +255,7 @@ class _FriendDetailScreenState extends State<FriendDetailScreen> {
       shareFocusSessions: _shareFocusSessions,
       shareWorkoutSessions: _shareWorkoutSessions,
       shareJournal: _shareJournal,
+      shareProjectNames: _shareProjectNames,
     );
     if (!mounted) return;
     setState(() => _savingSharing = false);
