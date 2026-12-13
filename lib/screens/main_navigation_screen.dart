@@ -7,6 +7,7 @@ import 'package:solo_level_system/screens/analytics_screen.dart';
 import 'package:solo_level_system/screens/settings_screen.dart';
 import 'package:solo_level_system/screens/workout_screen.dart';
 import 'package:solo_level_system/models/user_settings_model.dart';
+import 'package:solo_level_system/services/app_nav.dart';
 import 'package:solo_level_system/services/desktop_shell_service.dart';
 import 'package:solo_level_system/utils/timer_controller.dart';
 
@@ -39,6 +40,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     // just at construction — e.g. right-click > Settings while the full
     // app window is already open showing Stats.
     DesktopShellService().requestedTab.addListener(_onRequestedTab);
+    AppNav.requestedMainTab.addListener(_onAppNavMainTab);
     _screens = [
       HomeScreen(onSettingsChanged: () => _notifySettingsChanged()),
       AnalyticsScreen(),
@@ -52,10 +54,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (tab != null && mounted) setState(() => _currentIndex = tab);
   }
 
+  void _onAppNavMainTab() {
+    final tab = AppNav.requestedMainTab.value;
+    if (tab == null || !mounted) return;
+    setState(() => _currentIndex = tab);
+  }
+
   @override
   void dispose() {
     _timerController.removeListener(_onTimerStateChanged);
     DesktopShellService().requestedTab.removeListener(_onRequestedTab);
+    AppNav.requestedMainTab.removeListener(_onAppNavMainTab);
     super.dispose();
   }
 

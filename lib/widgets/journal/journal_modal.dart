@@ -12,6 +12,9 @@ import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/models/enhanced_audio_model.dart';
 import 'package:solo_level_system/models/journal_entry_model.dart';
+import 'package:solo_level_system/screens/friends_screen.dart';
+import 'package:solo_level_system/services/app_nav.dart';
+import 'package:solo_level_system/services/auth_service.dart';
 import 'package:solo_level_system/utils/image_utils.dart';
 import 'package:solo_level_system/utils/journal_service.dart';
 import 'package:solo_level_system/utils/media_permissions.dart';
@@ -201,7 +204,8 @@ class _JournalModalState extends State<JournalModal> {
     super.initState();
     _selectedDay = JournalService.dayOnly(DateTime.now());
     _scrollMode = JournalService.scrollModeEnabled;
-    _friendsVisible = JournalService.friendsVisibilityEnabled;
+    _friendsVisible = JournalService.friendsVisibilityEnabled &&
+        AccountSession.instance.loggedIn.value;
     _taskMode = JournalService.taskModeEnabled;
     // After a completed focus session, or during an active workout set.
     _sessionNoteEnabled =
@@ -263,8 +267,22 @@ class _JournalModalState extends State<JournalModal> {
   }
 
   Future<void> _setFriendsVisible(bool enabled) async {
+    if (enabled && !AccountSession.instance.loggedIn.value) {
+      // Close journal, then jump to Settings → Account for sign-in.
+      if (mounted) {
+        Navigator.of(context).pop(
+          JournalModalResult(resumeBreak: widget.awaitingBreakResume),
+        );
+      }
+      AppNav.openSettingsAccount();
+      return;
+    }
     setState(() => _friendsVisible = enabled);
     await JournalService.setFriendsVisibilityEnabled(enabled);
+  }
+
+  void _openFriendsHub() {
+    FriendsScreen.open(context);
   }
 
   Future<void> _setScrollMode(bool enabled) async {
@@ -514,6 +532,15 @@ class _JournalModalState extends State<JournalModal> {
                   size: SettingsRectChipSize.compact,
                 ),
               ),
+              if (_friendsVisible) ...[
+                const SizedBox(width: AppUiSizes.xs),
+                IconButton(
+                  tooltip: 'Add friend',
+                  onPressed: _openFriendsHub,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.person_add_alt_1),
+                ),
+              ],
               const SizedBox(width: AppUiSizes.sm),
               OnOffToggle(
                 value: _scrollMode,

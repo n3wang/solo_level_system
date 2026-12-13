@@ -22,6 +22,7 @@ import 'package:solo_level_system/utils/dev_data.dart';
 import 'package:solo_level_system/utils/journal_service.dart';
 import 'package:solo_level_system/config/app_environment.dart';
 import 'package:solo_level_system/models/card_acquisition_settings.dart';
+import 'package:solo_level_system/services/app_nav.dart';
 import 'package:solo_level_system/services/auth_service.dart';
 import 'package:solo_level_system/services/profile_service.dart';
 import 'package:solo_level_system/services/solo_sync_service.dart';
@@ -33,6 +34,9 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  /// Index of the Account tab in [TabController] (before optional Shortcuts).
+  static const int accountTabIndex = AppNav.settingsAccountTab;
 
   @override
   _SettingsScreenState createState() => _SettingsScreenState();
@@ -65,7 +69,18 @@ class _SettingsScreenState extends State<SettingsScreen>
       length: _showShortcutsTab ? 8 : 7,
       vsync: this,
     );
+    AppNav.requestedSettingsTab.addListener(_onRequestedSettingsTab);
     _loadSettings();
+    _applyRequestedSettingsTab();
+  }
+
+  void _onRequestedSettingsTab() => _applyRequestedSettingsTab();
+
+  void _applyRequestedSettingsTab() {
+    final tab = AppNav.requestedSettingsTab.value;
+    if (tab == null) return;
+    if (tab < 0 || tab >= _tabController.length) return;
+    _tabController.animateTo(tab);
   }
 
   Future<void> _loadSettings() async {
@@ -201,6 +216,7 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   @override
   void dispose() {
+    AppNav.requestedSettingsTab.removeListener(_onRequestedSettingsTab);
     _tabController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
