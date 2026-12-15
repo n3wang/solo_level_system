@@ -82,7 +82,7 @@ class RewardSeedService {
     for (final sample in samples) {
       final alreadySeeded = box.values.any((reward) => reward.id == sample.id);
       if (alreadySeeded) continue;
-      await box.add(sample);
+      await box.put(sample.id, sample);
     }
   }
 }

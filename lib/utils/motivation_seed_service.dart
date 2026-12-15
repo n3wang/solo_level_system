@@ -94,7 +94,8 @@ class MotivationSeedService {
         continue;
       }
 
-      await box.add(
+      await box.put(
+        id,
         CardModel(
           id: id,
           type: type,
@@ -203,7 +204,7 @@ class MotivationSeedService {
           .where((item) => item.id == card.id)
           .firstOrNull;
       if (existing == null) {
-        await box.add(card);
+        await box.put(card.id, card);
         continue;
       }
       existing
@@ -303,7 +304,7 @@ class MotivationSeedService {
     for (final sample in samples) {
       final alreadySeeded = box.values.any((item) => item.id == sample.id);
       if (alreadySeeded) continue;
-      await box.add(sample);
+      await box.put(sample.id, sample);
     }
   }
 

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:solo_level_system/models/run_session.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
 import 'package:solo_level_system/utils/dev_data.dart';
 import 'package:solo_level_system/widgets/common/index.dart';
@@ -146,9 +147,9 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
   }
 
   Widget _buildSessionCard(WorkoutSessionModel session) {
-    final duration =
-        session.endTime?.difference(session.startTime) ?? Duration.zero;
+    final duration = _durationOf(session);
     final isCompleted = session.endTime != null;
+    final isRun = session.additionalData['kind'] == 'run';
 
     return BaseCard(
       onTap: () => _viewSessionDetails(session),
@@ -185,7 +186,10 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                     SizedBox(height: 4),
                     Text(
                       _formatSessionDate(session.startTime),
-                      style: TextStyle(color: AppColorPalette.textSecondary, fontSize: 14),
+                      style: TextStyle(
+                        color: AppColorPalette.textSecondary,
+                        fontSize: 14,
+                      ),
                     ),
                   ],
                 ),
@@ -213,8 +217,11 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                   if (isCompleted) ...[
                     SizedBox(height: 4),
                     Text(
-                      _formatDuration(duration),
-                      style: TextStyle(color: AppColorPalette.textSecondary, fontSize: 12),
+                      _formatSessionDuration(session, duration),
+                      style: TextStyle(
+                        color: AppColorPalette.textSecondary,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ],
@@ -225,9 +232,11 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
           Row(
             children: [
               StatChip(
-                label: 'Exercises',
-                value: '${session.completedExerciseIds.length}',
-                icon: Icons.fitness_center,
+                label: isRun ? _runStatLabel(session) : 'Exercises',
+                value: isRun
+                    ? _runStatValue(session)
+                    : '${session.completedExerciseIds.length}',
+                icon: isRun ? Icons.directions_run : Icons.fitness_center,
               ),
               SizedBox(width: 8),
               StatChip(
@@ -342,6 +351,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
   }
 
   IconData _getSessionTypeIcon(WorkoutSessionModel session) {
+    if (session.additionalData['kind'] == 'run') return Icons.directions_run;
     return _getSessionType(session) == 'routine' ? Icons.list : Icons.build;
   }
 
@@ -364,6 +374,44 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
     final hour = dateTime.hour.toString().padLeft(2, '0');
     final minute = dateTime.minute.toString().padLeft(2, '0');
     return '$hour:$minute';
+  }
+
+  Duration _durationOf(WorkoutSessionModel session) {
+    final raw = session.additionalData['elapsedSeconds'];
+    if (session.additionalData['kind'] == 'run' && raw is num) {
+      return Duration(seconds: raw.round());
+    }
+    return session.endTime?.difference(session.startTime) ?? Duration.zero;
+  }
+
+  String _formatSessionDuration(
+    WorkoutSessionModel session,
+    Duration duration,
+  ) {
+    if (session.additionalData['kind'] == 'run') {
+      return RunSession.formatClock(duration);
+    }
+    return _formatDuration(duration);
+  }
+
+  String _runStatLabel(WorkoutSessionModel session) {
+    final distance = session.additionalData['distanceMeters'];
+    if (distance is num && distance > 0) return 'Distance';
+    final steps = session.additionalData['steps'];
+    if (steps is num && steps > 0) return 'Steps';
+    return 'Record';
+  }
+
+  String _runStatValue(WorkoutSessionModel session) {
+    final distance = session.additionalData['distanceMeters'];
+    final source = session.additionalData['distanceSource'];
+    if (distance is num && distance > 0) {
+      final text = RunSession.formatMeters(distance.toDouble());
+      return source == 'steps' ? '$text est.' : text;
+    }
+    final steps = session.additionalData['steps'];
+    if (steps is num && steps > 0) return '$steps';
+    return 'Time';
   }
 
   String _formatDuration(Duration duration) {
@@ -395,13 +443,39 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
             SizedBox(height: 8),
             Text(
               'Started: ${_formatSessionDate(session.startTime)}',
-              style: TextStyle(color: AppColorPalette.textSecondary, fontSize: 14),
+              style: TextStyle(
+                color: AppColorPalette.textSecondary,
+                fontSize: 14,
+              ),
             ),
             if (session.endTime != null) ...[
               Text(
-                'Duration: ${_formatDuration(session.endTime!.difference(session.startTime))}',
-                style: TextStyle(color: AppColorPalette.textSecondary, fontSize: 14),
+                'Duration: ${_formatSessionDuration(session, _durationOf(session))}',
+                style: TextStyle(
+                  color: AppColorPalette.textSecondary,
+                  fontSize: 14,
+                ),
               ),
+            ],
+            if (session.additionalData['kind'] == 'run') ...[
+              if (session.additionalData['distanceMeters'] is num &&
+                  (session.additionalData['distanceMeters'] as num) > 0)
+                Text(
+                  'Distance: ${RunSession.formatMeters((session.additionalData['distanceMeters'] as num).toDouble())}',
+                  style: TextStyle(
+                    color: AppColorPalette.textSecondary,
+                    fontSize: 14,
+                  ),
+                ),
+              if (session.additionalData['steps'] is num &&
+                  (session.additionalData['steps'] as num) > 0)
+                Text(
+                  'Steps: ${session.additionalData['steps']}',
+                  style: TextStyle(
+                    color: AppColorPalette.textSecondary,
+                    fontSize: 14,
+                  ),
+                ),
             ],
             SizedBox(height: 16),
             _buildDetailRow(

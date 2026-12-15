@@ -540,7 +540,7 @@ class _RewardsScreenState extends State<RewardsScreen>
     );
 
     final box = Hive.box<RewardModel>('rewards');
-    await box.add(reward);
+    await box.put(reward.id, reward);
 
     setState(() {
       rewards.add(reward);

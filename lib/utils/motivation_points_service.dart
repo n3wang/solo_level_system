@@ -52,9 +52,11 @@ class MotivationPointsService {
   }) {
     if (amount <= 0 || !Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box<MotivationPointsTransactionModel>(_boxName);
-    box.add(
+    final id = '${DateTime.now().microsecondsSinceEpoch}_$kind';
+    box.put(
+      id,
       MotivationPointsTransactionModel(
-        id: '${DateTime.now().microsecondsSinceEpoch}_$kind',
+        id: id,
         kind: kind,
         amount: amount,
         source: source,

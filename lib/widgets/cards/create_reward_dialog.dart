@@ -78,7 +78,7 @@ Future<void> showCreateRewardDialog(BuildContext context) async {
               meta['isBookmarked'] = true;
             }
             reward.metadata = meta;
-            await Hive.box<RewardModel>('rewards').add(reward);
+            await Hive.box<RewardModel>('rewards').put(reward.id, reward);
 
             if (!dialogContext.mounted) return;
             Navigator.of(dialogContext).pop();

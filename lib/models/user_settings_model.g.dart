@@ -54,13 +54,20 @@ class UserSettingsModelAdapter extends TypeAdapter<UserSettingsModel> {
       shareJournalText: fields[34] as bool? ?? false,
       publicHandle: fields[35] as String? ?? '',
       keepAwakeDuringSession: fields[36] as bool? ?? true,
+      focusmateApiKey: fields[37] as String? ?? '',
+      focusmateDisplayName: fields[38] as String? ?? '',
+      focusmateLinkState: fields[39] as String? ?? '',
+      journalCampaignMode: fields[40] as bool? ?? false,
+      journalScrollMode: fields[41] as bool? ?? false,
+      journalTaskMode: fields[42] as bool? ?? false,
+      journalFriendsVisibility: fields[43] as bool? ?? false,
     );
   }
 
   @override
   void write(BinaryWriter writer, UserSettingsModel obj) {
     writer
-      ..writeByte(37)
+      ..writeByte(44)
       ..writeByte(0)
       ..write(obj.theme)
       ..writeByte(1)
@@ -134,7 +141,21 @@ class UserSettingsModelAdapter extends TypeAdapter<UserSettingsModel> {
       ..writeByte(35)
       ..write(obj.publicHandle)
       ..writeByte(36)
-      ..write(obj.keepAwakeDuringSession);
+      ..write(obj.keepAwakeDuringSession)
+      ..writeByte(37)
+      ..write(obj.focusmateApiKey)
+      ..writeByte(38)
+      ..write(obj.focusmateDisplayName)
+      ..writeByte(39)
+      ..write(obj.focusmateLinkState)
+      ..writeByte(40)
+      ..write(obj.journalCampaignMode)
+      ..writeByte(41)
+      ..write(obj.journalScrollMode)
+      ..writeByte(42)
+      ..write(obj.journalTaskMode)
+      ..writeByte(43)
+      ..write(obj.journalFriendsVisibility);
   }
 
   @override

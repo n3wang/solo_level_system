@@ -150,6 +150,39 @@ class UserSettingsModel extends HiveObject {
   @HiveField(36)
   bool keepAwakeDuringSession;
 
+  /// Focusmate personal API key. Synced with the Solo account so other
+  /// devices can keep importing without pasting the key again.
+  @HiveField(37)
+  String focusmateApiKey;
+
+  @HiveField(38)
+  String focusmateDisplayName;
+
+  /// `on` / `off` / empty. Empty means this device has never set the
+  /// integration, so sync omits the fields and cannot clobber another
+  /// device's connection. `off` is an explicit disconnect tombstone.
+  @HiveField(39)
+  String focusmateLinkState;
+
+  static const focusmateLinkOn = 'on';
+  static const focusmateLinkOff = 'off';
+
+  /// Journal campaign quotes on session start/pause/finish.
+  @HiveField(40)
+  bool journalCampaignMode;
+
+  /// Journal list: Scroll (all days) vs Today.
+  @HiveField(41)
+  bool journalScrollMode;
+
+  /// Journal composer defaults to task (checkbox) input.
+  @HiveField(42)
+  bool journalTaskMode;
+
+  /// New journal entries default to Friends visibility.
+  @HiveField(43)
+  bool journalFriendsVisibility;
+
   UserSettingsModel({
     this.theme = 'system',
     this.primaryColor = 'green',
@@ -188,6 +221,13 @@ class UserSettingsModel extends HiveObject {
     this.shareJournalText = false,
     this.publicHandle = '',
     this.keepAwakeDuringSession = true,
+    this.focusmateApiKey = '',
+    this.focusmateDisplayName = '',
+    this.focusmateLinkState = '',
+    this.journalCampaignMode = false,
+    this.journalScrollMode = false,
+    this.journalTaskMode = false,
+    this.journalFriendsVisibility = false,
   }) : rogueChallengeList =
             rogueChallengeList ?? List<String>.from(RogueChallengeDefaults.base);
 

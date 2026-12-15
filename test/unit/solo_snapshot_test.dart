@@ -16,6 +16,12 @@ void main() {
     });
     expect(settings.theme, 'dark');
     expect(settings.defaultWorkMinutes, 25);
+    expect(settings.keepAwakeDuringSession, isTrue);
+    expect(settings.journalCampaignMode, isFalse);
+
+    final encoded = SoloSnapshotCodec.settingsToMap(UserSettingsModel());
+    expect(encoded.containsKey('developmentDataEnabled'), isFalse);
+    expect(encoded['keepAwakeDuringSession'], isTrue);
 
     final pomodoro = SoloSnapshotCodec.pomodoroFromMap({
       'clientId': 'abc',
@@ -24,6 +30,103 @@ void main() {
     });
     expect(pomodoro.clientId, 'abc');
     expect(pomodoro.minutesSpent, 25);
+  });
+
+  test('catalog codecs round-trip exercise, reward, habit, ledger, room', () {
+    final exercise = SoloSnapshotCodec.exerciseFromMap({
+      'clientId': 'ex1',
+      'name': 'Squat',
+      'isCustom': true,
+      'isBookmarked': true,
+      'timesPerformed': 4,
+    });
+    expect(exercise.id, 'ex1');
+    expect(exercise.isCustom, isTrue);
+    expect(SoloSnapshotCodec.exerciseToMap(exercise)['isBookmarked'], isTrue);
+
+    final reward = SoloSnapshotCodec.rewardFromMap({
+      'id': 'rw1',
+      'title': 'Coffee',
+      'pointsCost': 50,
+      'timesPurchased': 2,
+    });
+    expect(reward.id, 'rw1');
+    expect(reward.timesPurchased, 2);
+
+    final habit = SoloSnapshotCodec.habitFromMap({
+      'id': 'hb1',
+      'name': 'Walk',
+      'completedDates': ['2026-01-02T10:00:00Z'],
+    });
+    expect(habit.completedDates, hasLength(1));
+    expect(SoloSnapshotCodec.habitToMap(habit)['name'], 'Walk');
+
+    final tx = SoloSnapshotCodec.ledgerFromMap({
+      'id': 'tx1',
+      'kind': 'spent',
+      'amount': 20,
+      'source': 'reward_purchase',
+    });
+    expect(tx.kind, 'spent');
+    expect(SoloSnapshotCodec.ledgerToMap(tx)['amount'], 20);
+
+    final room = SoloSnapshotCodec.roomFromMap({
+      'id': 'lofi',
+      'name': 'Lofi desk',
+      'volume': 0.4,
+      'phrases': ['breathe'],
+    });
+    expect(room.id, 'lofi');
+    final mgmt = SoloSnapshotCodec.roomMgmtFromMap({
+      'volume': 0.4,
+      'phrases': ['breathe'],
+      'selectedTracks': ['a.mp3'],
+    });
+    expect(mgmt.volume, 0.4);
+    expect(mgmt.phrases, ['breathe']);
+  });
+
+  test('Focusmate link is omitted until configured, then round-trips', () {
+    final never = SoloSnapshotCodec.settingsToMap(UserSettingsModel());
+    expect(never.containsKey('focusmateApiKey'), isFalse);
+    expect(never.containsKey('focusmateLinkState'), isFalse);
+
+    final connected = UserSettingsModel(
+      focusmateLinkState: UserSettingsModel.focusmateLinkOn,
+      focusmateApiKey: 'fm-secret',
+      focusmateDisplayName: 'Ada',
+    );
+    final connectedMap = SoloSnapshotCodec.settingsToMap(connected);
+    expect(connectedMap['focusmateApiKey'], 'fm-secret');
+    expect(connectedMap['focusmateLinkState'], 'on');
+    expect(connectedMap['focusmateDisplayName'], 'Ada');
+
+    final applied = SoloSnapshotCodec.settingsFromMap(connectedMap);
+    expect(applied.focusmateApiKey, 'fm-secret');
+    expect(applied.focusmateLinkState, UserSettingsModel.focusmateLinkOn);
+
+    final disconnected = UserSettingsModel(
+      focusmateLinkState: UserSettingsModel.focusmateLinkOff,
+      focusmateApiKey: 'should-not-upload',
+    );
+    final offMap = SoloSnapshotCodec.settingsToMap(disconnected);
+    expect(offMap['focusmateApiKey'], '');
+    expect(offMap['focusmateLinkState'], 'off');
+
+    final cleared = SoloSnapshotCodec.settingsFromMap(offMap, connected);
+    expect(cleared.focusmateApiKey, isEmpty);
+    expect(cleared.focusmateLinkState, UserSettingsModel.focusmateLinkOff);
+
+    final preserved = UserSettingsModel(
+      focusmateLinkState: UserSettingsModel.focusmateLinkOn,
+      focusmateApiKey: 'fm-secret',
+    );
+    final untouched = SoloSnapshotCodec.settingsFromMap(
+      {'theme': 'dark'},
+      preserved,
+    );
+    expect(untouched.focusmateApiKey, 'fm-secret');
+    expect(untouched.focusmateLinkState, UserSettingsModel.focusmateLinkOn);
   });
 
   test('logout wipes stats boxes and keeps installId', () async {

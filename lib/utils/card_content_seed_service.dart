@@ -381,7 +381,7 @@ class CardContentSeedService {
       }
     }
     if (existing == null) {
-      await box.add(card);
+      await box.put(card.id, card);
       return;
     }
 

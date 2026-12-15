@@ -4,6 +4,7 @@ import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/models/card_model.dart';
 import 'package:solo_level_system/models/journal_entry_model.dart';
 import 'package:solo_level_system/models/project_model.dart';
+import 'package:solo_level_system/models/user_settings_model.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
 import 'package:solo_level_system/models/workout_set_category_model.dart';
 import 'package:solo_level_system/services/journal_share_service.dart';
@@ -21,6 +22,7 @@ class JournalService {
   static const String _visibilityKey = 'journal_visibility';
   static const String _pendingQuoteKey = 'journal_pending_quote';
   static const String _taskModeKey = 'journal_task_mode';
+  static const String _prefsMigratedKey = 'journal_prefs_migrated_to_settings';
   static const String taskKey = 'task';
   static const String taskDoneAtKey = 'taskDoneAt';
   static const String visibilityKey = 'visibility';
@@ -40,63 +42,127 @@ class JournalService {
     return Hive.box<JournalEntryModel>(boxName);
   }
 
+  static UserSettingsModel? _liveSettings() {
+    if (!Hive.isBoxOpen('userSettings')) return null;
+    return Hive.box<UserSettingsModel>('userSettings').get('settings');
+  }
+
+  static bool get _prefsMigrated {
+    if (!Hive.isBoxOpen(_flagsBoxName)) return false;
+    return Hive.box(_flagsBoxName).get(_prefsMigratedKey) == true;
+  }
+
+  /// Copy device-only journal flags into synced settings once.
+  static Future<void> migrateFlagsIntoSettings() async {
+    if (!Hive.isAdapterRegistered(UserSettingsModelAdapter().typeId)) return;
+    if (!Hive.isBoxOpen('userSettings')) return;
+    if (!Hive.isBoxOpen(_flagsBoxName)) {
+      await Hive.openBox(_flagsBoxName);
+    }
+    if (_prefsMigrated) return;
+    final box = Hive.box<UserSettingsModel>('userSettings');
+    final settings = box.get('settings') ?? UserSettingsModel();
+    final flags = Hive.box(_flagsBoxName);
+    settings.journalCampaignMode =
+        flags.get(_campaignModeKey, defaultValue: false) == true;
+    settings.journalScrollMode =
+        flags.get(_scrollModeKey, defaultValue: false) == true;
+    settings.journalTaskMode =
+        flags.get(_taskModeKey, defaultValue: false) == true;
+    settings.journalFriendsVisibility =
+        flags.get(_visibilityKey, defaultValue: 'solo') == visibilityFriends;
+    if (settings.isInBox) {
+      await settings.save();
+    } else {
+      await box.put('settings', settings);
+    }
+    await flags.put(_prefsMigratedKey, true);
+  }
+
+  static Future<void> _patchSettings(
+    void Function(UserSettingsModel s) apply,
+  ) async {
+    try {
+      await migrateFlagsIntoSettings();
+      if (!Hive.isAdapterRegistered(UserSettingsModelAdapter().typeId)) return;
+      if (!Hive.isBoxOpen('userSettings')) return;
+      final box = Hive.box<UserSettingsModel>('userSettings');
+      final settings = box.get('settings') ?? UserSettingsModel();
+      apply(settings);
+      if (settings.isInBox) {
+        await settings.save();
+      } else {
+        await box.put('settings', settings);
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> _putFlag(String key, Object value) async {
+    if (!Hive.isBoxOpen(_flagsBoxName)) {
+      await Hive.openBox(_flagsBoxName);
+    }
+    await Hive.box(_flagsBoxName).put(key, value);
+  }
+
   static bool get campaignModeEnabled {
+    if (_prefsMigrated) {
+      return _liveSettings()?.journalCampaignMode ?? false;
+    }
     if (!Hive.isBoxOpen(_flagsBoxName)) return false;
     return Hive.box(_flagsBoxName).get(_campaignModeKey, defaultValue: false)
         as bool;
   }
 
   static Future<void> setCampaignModeEnabled(bool enabled) async {
-    if (!Hive.isBoxOpen(_flagsBoxName)) {
-      await Hive.openBox(_flagsBoxName);
-    }
-    await Hive.box(_flagsBoxName).put(_campaignModeKey, enabled);
+    await _putFlag(_campaignModeKey, enabled);
+    await _patchSettings((s) => s.journalCampaignMode = enabled);
   }
 
   /// Journal view: false = "Today" (default), true = "Scroll" (all days).
   static bool get scrollModeEnabled {
+    if (_prefsMigrated) {
+      return _liveSettings()?.journalScrollMode ?? false;
+    }
     if (!Hive.isBoxOpen(_flagsBoxName)) return false;
     return Hive.box(_flagsBoxName).get(_scrollModeKey, defaultValue: false)
         as bool;
   }
 
   static Future<void> setScrollModeEnabled(bool enabled) async {
-    if (!Hive.isBoxOpen(_flagsBoxName)) {
-      await Hive.openBox(_flagsBoxName);
-    }
-    await Hive.box(_flagsBoxName).put(_scrollModeKey, enabled);
+    await _putFlag(_scrollModeKey, enabled);
+    await _patchSettings((s) => s.journalScrollMode = enabled);
   }
 
   /// Who sees new journal entries: false = "Solo" (default, device only),
   /// true = "Friends" (text/photos/audio are also published to friends).
   static bool get friendsVisibilityEnabled {
+    if (_prefsMigrated) {
+      return _liveSettings()?.journalFriendsVisibility ?? false;
+    }
     if (!Hive.isBoxOpen(_flagsBoxName)) return false;
     return Hive.box(_flagsBoxName).get(_visibilityKey, defaultValue: 'solo') ==
         visibilityFriends;
   }
 
   static Future<void> setFriendsVisibilityEnabled(bool enabled) async {
-    if (!Hive.isBoxOpen(_flagsBoxName)) {
-      await Hive.openBox(_flagsBoxName);
-    }
-    await Hive.box(
-      _flagsBoxName,
-    ).put(_visibilityKey, enabled ? visibilityFriends : 'solo');
+    await _putFlag(_visibilityKey, enabled ? visibilityFriends : 'solo');
+    await _patchSettings((s) => s.journalFriendsVisibility = enabled);
   }
 
   /// Composer "task mode": sent text becomes a task (checkbox) that stays
   /// open — carried onto today — until it's ticked off.
   static bool get taskModeEnabled {
+    if (_prefsMigrated) {
+      return _liveSettings()?.journalTaskMode ?? false;
+    }
     if (!Hive.isBoxOpen(_flagsBoxName)) return false;
     return Hive.box(_flagsBoxName).get(_taskModeKey, defaultValue: false)
         as bool;
   }
 
   static Future<void> setTaskModeEnabled(bool enabled) async {
-    if (!Hive.isBoxOpen(_flagsBoxName)) {
-      await Hive.openBox(_flagsBoxName);
-    }
-    await Hive.box(_flagsBoxName).put(_taskModeKey, enabled);
+    await _putFlag(_taskModeKey, enabled);
+    await _patchSettings((s) => s.journalTaskMode = enabled);
   }
 
   static bool isTask(JournalEntryModel entry) =>

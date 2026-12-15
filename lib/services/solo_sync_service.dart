@@ -3,17 +3,23 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:solo_level_system/models/card_model.dart';
+import 'package:solo_level_system/models/habit_tracker_model.dart';
+import 'package:solo_level_system/models/motivation_points_transaction_model.dart';
 import 'package:solo_level_system/models/pomodoro_model.dart';
 import 'package:solo_level_system/models/project_model.dart';
+import 'package:solo_level_system/models/reward_model.dart';
 import 'package:solo_level_system/models/user_progress_model.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
+import 'package:solo_level_system/models/workout_set_category_model.dart';
 
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/focusmate_service.dart';
 import '../services/install_id_service.dart';
 import '../sync/solo_snapshot.dart';
 import '../sync/sync_change_tracker.dart';
 import '../sync/sync_collections.dart';
+import '../utils/journal_service.dart';
 
 /// Multi-device sync for the signed-in account (docs/designs/d005-multi-device-sync.md).
 ///
@@ -54,6 +60,7 @@ class SoloSyncService with WidgetsBindingObserver {
   bool _rerun = false;
   bool _rerunFull = false;
   bool _rerunPushOnly = true;
+  bool _wiping = false;
 
   SyncChangeTracker? _tracker;
 
@@ -73,6 +80,7 @@ class SoloSyncService with WidgetsBindingObserver {
     if (_watchersAttached) return;
     _watchersAttached = true;
     try {
+      await ensureRoomBoxes();
       for (final name in SyncCollections.boxNames) {
         if (!Hive.isBoxOpen(name)) continue;
         // Applying remote data also fires these events; the next push then
@@ -112,6 +120,7 @@ class SoloSyncService with WidgetsBindingObserver {
 
   /// Push soon (debounced). Called on local changes.
   void schedulePush() {
+    if (_wiping) return;
     if (!AccountSession.instance.loggedIn.value) return;
     _debounce?.cancel();
     _debounce = Timer(pushDebounce, () {
@@ -133,9 +142,13 @@ class SoloSyncService with WidgetsBindingObserver {
   /// False means data stays local and will sync when the server is reachable.
   Future<bool> onLoggedIn() async {
     await attachWatchers();
+    await JournalService.migrateFlagsIntoSettings();
+    await FocusmateService.instance.migrateLocalLinkToAccount();
     final tracker = await _trackerReady();
     await tracker.updateState({_versionKey: null});
-    return syncNow(full: true);
+    final ok = await syncNow(full: true);
+    await FocusmateService.instance.applyFromAccount();
+    return ok;
   }
 
   /// Two-way sync. Never throws; returns whether the server was reached and
@@ -183,6 +196,9 @@ class SoloSyncService with WidgetsBindingObserver {
     try {
       final tracker = await _trackerReady();
       await ensurePomodoroClientIds();
+      await ensureWorkoutHiveKeys();
+      await ensureCatalogHiveKeys();
+      await ensureRoomBoxes();
       final batch = await _buildBatch(tracker, full: full);
       if (pushOnly && batch.isEmpty) return true;
 
@@ -298,6 +314,9 @@ class SoloSyncService with WidgetsBindingObserver {
     } finally {
       revision.value++;
     }
+    try {
+      await FocusmateService.instance.applyFromAccount();
+    } catch (_) {}
   }
 
   /// Applies a server snapshot (whole or partial) to local storage.
@@ -316,46 +335,54 @@ class SoloSyncService with WidgetsBindingObserver {
   }
 
   Future<void> logoutAndWipeStats() async {
+    _wiping = true;
     _debounce?.cancel();
     _debounce = null;
-    if (Hive.isBoxOpen('pomodoros')) {
-      await Hive.box<PomodoroModel>('pomodoros').clear();
-    }
-    if (Hive.isBoxOpen('workoutSessions')) {
-      await Hive.box<WorkoutSessionModel>('workoutSessions').clear();
-    }
-    if (Hive.isBoxOpen('userProgress')) {
-      await Hive.box<UserProgressModel>(
-        'userProgress',
-      ).put('progress', UserProgressModel());
-    }
-    if (Hive.isBoxOpen('projects')) {
-      final box = Hive.box<ProjectModel>('projects');
-      for (final project in box.values) {
-        project.totalCompletedPomodoros = 0;
-        project.dailyStats = {};
-        project.lastWorkedOn = null;
-        await project.save();
+    try {
+      try {
+        await FocusmateService.instance.clearLocal();
+      } catch (_) {}
+      if (Hive.isBoxOpen('pomodoros')) {
+        await Hive.box<PomodoroModel>('pomodoros').clear();
       }
-    }
-    if (Hive.isBoxOpen('motivationItems')) {
-      final box = Hive.box<CardModel>('motivationItems');
-      for (final card in box.values) {
-        if (card.isStarter) continue;
-        card.isAcquired = false;
-        card.acquiredAt = null;
-        card.acquisitionCount = 0;
-        card.acquisitionHistory = [];
-        await card.save();
+      if (Hive.isBoxOpen('workoutSessions')) {
+        await Hive.box<WorkoutSessionModel>('workoutSessions').clear();
       }
+      if (Hive.isBoxOpen('userProgress')) {
+        await Hive.box<UserProgressModel>(
+          'userProgress',
+        ).put('progress', UserProgressModel());
+      }
+      if (Hive.isBoxOpen('projects')) {
+        final box = Hive.box<ProjectModel>('projects');
+        for (final project in box.values) {
+          project.totalCompletedPomodoros = 0;
+          project.dailyStats = {};
+          project.lastWorkedOn = null;
+          await project.save();
+        }
+      }
+      if (Hive.isBoxOpen('motivationItems')) {
+        final box = Hive.box<CardModel>('motivationItems');
+        for (final card in box.values) {
+          if (card.isStarter) continue;
+          card.isAcquired = false;
+          card.acquiredAt = null;
+          card.acquisitionCount = 0;
+          card.acquisitionHistory = [];
+          await card.save();
+        }
+      }
+      final flags = Hive.isBoxOpen('app_init_flags')
+          ? Hive.box('app_init_flags')
+          : await Hive.openBox('app_init_flags');
+      await flags.delete(EarnedCardsSync.pendingKey);
+      // Sync bookkeeping belongs to the account that just left: the next
+      // account must get a full upload, never "already acknowledged" records.
+      await (await _trackerReady()).clear();
+    } finally {
+      _wiping = false;
     }
-    final flags = Hive.isBoxOpen('app_init_flags')
-        ? Hive.box('app_init_flags')
-        : await Hive.openBox('app_init_flags');
-    await flags.delete(EarnedCardsSync.pendingKey);
-    // Sync bookkeeping belongs to the account that just left: the next
-    // account must get a full upload, never "already acknowledged" records.
-    await (await _trackerReady()).clear();
   }
 
   Future<void> ensurePomodoroClientIds() async {
@@ -365,11 +392,11 @@ class SoloSyncService with WidgetsBindingObserver {
     for (final key in box.keys.toList()) {
       final session = box.get(key);
       if (session == null) continue;
+      final id = session.clientId ?? PomodorosSync.legacyId(session);
       final assigned = session.clientId == null;
-      session.clientId ??= PomodorosSync.legacyId(session);
-      final id = session.clientId!;
-      if (seen.contains(id) && key != id) {
+      if ((seen.contains(id) || box.containsKey(id)) && key != id) {
         await box.delete(key);
+        seen.add(id);
         continue;
       }
       seen.add(id);
@@ -377,11 +404,102 @@ class SoloSyncService with WidgetsBindingObserver {
         // HiveObject cannot live under two keys. Seeded sessions use auto
         // keys like `0`; sync needs `pomo_…` / clientId.
         final copy = session.copy(clientId: id);
-        await box.delete(key);
         await box.put(id, copy);
+        await box.delete(key);
       } else if (assigned) {
+        session.clientId = id;
         await session.save();
       }
+    }
+  }
+
+  /// Seeded workouts used auto-increment keys; sync addresses them by [id].
+  Future<void> ensureWorkoutHiveKeys() async {
+    if (!Hive.isBoxOpen('workoutSessions')) return;
+    final box = Hive.box<WorkoutSessionModel>('workoutSessions');
+    for (final key in box.keys.toList()) {
+      final session = box.get(key);
+      if (session == null || session.id.isEmpty || key == session.id) continue;
+      if (box.containsKey(session.id)) {
+        await box.delete(key);
+        continue;
+      }
+      final copy = SoloSnapshotCodec.workoutFromMap(
+        SoloSnapshotCodec.workoutToMap(session),
+      );
+      await box.put(session.id, copy);
+      await box.delete(key);
+    }
+  }
+
+  /// Rewards, custom cards, ledger rows and set groups were often stored
+  /// with auto-increment Hive keys. Sync addresses them by `id`.
+  Future<void> ensureCatalogHiveKeys() async {
+    await _rekeyById<RewardModel>(
+      'rewards',
+      (r) => r.id,
+      (r) => SoloSnapshotCodec.rewardFromMap(SoloSnapshotCodec.rewardToMap(r)),
+    );
+    await _rekeyById<CardModel>(
+      'motivationItems',
+      (c) => c.id,
+      (c) =>
+          SoloSnapshotCodec.customCardFromMap(SoloSnapshotCodec.customCardToMap(c)),
+    );
+    await _rekeyById<MotivationPointsTransactionModel>(
+      'motivationPointsTransactions',
+      (t) => t.id,
+      (t) => SoloSnapshotCodec.ledgerFromMap(SoloSnapshotCodec.ledgerToMap(t)),
+    );
+    await _rekeyById<WorkoutSetCategoryModel>(
+      'workoutSetCategories',
+      (s) => s.id,
+      (s) => SoloSnapshotCodec.setCategoryFromMap(
+        SoloSnapshotCodec.setCategoryToMap(s),
+      ),
+    );
+    await _rekeyById<HabitTrackerModel>(
+      'habits',
+      (h) => h.id,
+      (h) => SoloSnapshotCodec.habitFromMap(SoloSnapshotCodec.habitToMap(h)),
+    );
+    await _rekeyById<ProjectModel>(
+      'projects',
+      (p) => p.id,
+      (p) =>
+          SoloSnapshotCodec.projectFromMap(SoloSnapshotCodec.projectToMap(p)),
+    );
+  }
+
+  /// Rooms live in untyped boxes and are opened lazily by the home screen.
+  /// Sync and watchers need them open or the collection is skipped forever.
+  Future<void> ensureRoomBoxes() async {
+    try {
+      if (!Hive.isBoxOpen('rooms')) await Hive.openBox('rooms');
+      if (!Hive.isBoxOpen('roomManagement')) {
+        await Hive.openBox('roomManagement');
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _rekeyById<T extends HiveObject>(
+    String boxName,
+    String Function(T item) idOf,
+    T Function(T item) clone,
+  ) async {
+    if (!Hive.isBoxOpen(boxName)) return;
+    final box = Hive.box<T>(boxName);
+    for (final key in box.keys.toList()) {
+      final item = box.get(key);
+      if (item == null) continue;
+      final id = idOf(item);
+      if (id.isEmpty || key == id) continue;
+      if (box.containsKey(id)) {
+        await box.delete(key);
+        continue;
+      }
+      await box.put(id, clone(item));
+      await box.delete(key);
     }
   }
 

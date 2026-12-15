@@ -391,7 +391,7 @@ class _WorkoutSetsScreenState extends State<WorkoutSetsScreen> {
       createdAt: DateTime.now(),
     );
 
-    box.add(newSet);
+    box.put(newSet.id, newSet);
 
     showAppSnack(
       context,

@@ -339,7 +339,7 @@ class CollectibleDeckSeedService {
   static Future<void> _upsert(Box<CardModel> box, CardModel card) async {
     final existing = box.values.where((c) => c.id == card.id).firstOrNull;
     if (existing == null) {
-      await box.add(card);
+      await box.put(card.id, card);
       return;
     }
     final bookmarked = existing.metadata['isBookmarked'] == true;

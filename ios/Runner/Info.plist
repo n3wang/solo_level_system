@@ -53,6 +53,10 @@
 	<string>This app needs access to the photo library to select images for motivational cards.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>This app needs access to save photos to your photo library.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Location draws the route and distance for a run. The timer still works if location is off.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Motion counts steps during a run. The timer still works if motion is off.</string>
 	<!-- Google Sign-In (iOS OAuth client) -->
 	<key>GIDClientID</key>
 	<string>6011918544-g0ndvagr4rsrbc4v9blbor39i63fa4f6.apps.googleusercontent.com</string>

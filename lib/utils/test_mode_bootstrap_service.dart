@@ -10,6 +10,7 @@ import 'package:solo_level_system/models/workout_set_category_model.dart';
 import 'package:solo_level_system/utils/motivation_seed_service.dart';
 import 'package:solo_level_system/utils/project_seed_service.dart';
 import 'package:solo_level_system/utils/reward_seed_service.dart';
+import 'package:solo_level_system/sync/sync_collections.dart';
 
 class TestModeBootstrapService {
   TestModeBootstrapService._();
@@ -128,16 +129,16 @@ class TestModeBootstrapService {
       final minutes = durations[i % durations.length];
       final project = projects[i % projects.length];
 
-      await pomodorosBox.add(
-        PomodoroModel(
-          startTime: start,
-          duration: minutes.toString(),
-          durationMinutes: minutes,
-          project_id: project.$1,
-          project_name: project.$2,
-          dayPomodoroNumber: (i % 4) + 1,
-        ),
+      final session = PomodoroModel(
+        startTime: start,
+        duration: minutes.toString(),
+        durationMinutes: minutes,
+        project_id: project.$1,
+        project_name: project.$2,
+        dayPomodoroNumber: (i % 4) + 1,
       );
+      session.clientId = PomodorosSync.legacyId(session);
+      await pomodorosBox.put(session.clientId!, session);
     }
   }
 
@@ -197,7 +198,7 @@ class TestModeBootstrapService {
     });
 
     for (final session in samples) {
-      await workoutSessionsBox.add(session);
+      await workoutSessionsBox.put(session.id, session);
     }
   }
 
@@ -260,7 +261,7 @@ class TestModeBootstrapService {
     ];
 
     for (final tx in samples) {
-      await txBox.add(tx);
+      await txBox.put(tx.id, tx);
     }
   }
 }

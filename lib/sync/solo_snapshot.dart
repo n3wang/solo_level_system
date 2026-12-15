@@ -1,10 +1,21 @@
 import 'package:solo_level_system/models/card_acquisition_settings.dart';
+import 'package:solo_level_system/models/card_model.dart';
+import 'package:solo_level_system/models/config_model.dart';
+import 'package:solo_level_system/models/habit_tracker_model.dart';
 import 'package:solo_level_system/models/journal_entry_model.dart';
+import 'package:solo_level_system/models/motivation_points_transaction_model.dart';
 import 'package:solo_level_system/models/pomodoro_model.dart';
 import 'package:solo_level_system/models/project_model.dart';
+import 'package:solo_level_system/models/reward_model.dart';
+import 'package:solo_level_system/models/room_management_model.dart';
+import 'package:solo_level_system/models/room_model.dart';
 import 'package:solo_level_system/models/user_progress_model.dart';
 import 'package:solo_level_system/models/user_settings_model.dart';
+import 'package:solo_level_system/models/workout_routine_model.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
+import 'package:solo_level_system/models/workout_set_category_model.dart';
+import 'package:solo_level_system/models/workout_set_model.dart';
+import 'package:solo_level_system/models/exercise_model.dart';
 
 /// 1: whole-snapshot sync. 2: delta uploads with per-record `updatedAt` and
 /// per-field `fieldUpdatedAt` stamps from SyncChangeTracker (d005 phase 0).
@@ -99,7 +110,6 @@ class SoloSnapshotCodec {
       'dateFormat': s.dateFormat,
       'timeFormat': s.timeFormat,
       'enableAnalytics': s.enableAnalytics,
-      'developmentDataEnabled': s.developmentDataEnabled,
       'autoOpenJournalAfterFocus': s.autoOpenJournalAfterFocus,
       'cardAcquisitionMode': s.cardAcquisitionMode,
       'sessionCompletionCardCount': s.sessionCompletionCardCount,
@@ -110,6 +120,24 @@ class SoloSnapshotCodec {
       'shareNonProjectSessions': s.shareNonProjectSessions,
       'shareJournalText': s.shareJournalText,
       'publicHandle': s.publicHandle,
+      'keepAwakeDuringSession': s.keepAwakeDuringSession,
+      'journalCampaignMode': s.journalCampaignMode,
+      'journalScrollMode': s.journalScrollMode,
+      'journalTaskMode': s.journalTaskMode,
+      'journalFriendsVisibility': s.journalFriendsVisibility,
+      // Omit when never configured so a fresh device cannot overwrite
+      // another device's Focusmate link with empty defaults.
+      if (s.focusmateLinkState == UserSettingsModel.focusmateLinkOn ||
+          s.focusmateLinkState == UserSettingsModel.focusmateLinkOff) ...{
+        'focusmateLinkState': s.focusmateLinkState,
+        'focusmateApiKey': s.focusmateLinkState == UserSettingsModel.focusmateLinkOn
+            ? s.focusmateApiKey
+            : '',
+        'focusmateDisplayName':
+            s.focusmateLinkState == UserSettingsModel.focusmateLinkOn
+            ? s.focusmateDisplayName
+            : '',
+      },
     };
   }
 
@@ -142,8 +170,6 @@ class SoloSnapshotCodec {
     s.dateFormat = asString(map['dateFormat']) ?? s.dateFormat;
     s.timeFormat = asString(map['timeFormat']) ?? s.timeFormat;
     s.enableAnalytics = asBool(map['enableAnalytics'], s.enableAnalytics);
-    s.developmentDataEnabled =
-        asBool(map['developmentDataEnabled'], s.developmentDataEnabled);
     s.autoOpenJournalAfterFocus =
         asBool(map['autoOpenJournalAfterFocus'], s.autoOpenJournalAfterFocus);
     s.cardAcquisitionMode =
@@ -168,11 +194,58 @@ class SoloSnapshotCodec {
         asBool(map['shareNonProjectSessions'], s.shareNonProjectSessions);
     s.shareJournalText = asBool(map['shareJournalText'], s.shareJournalText);
     s.publicHandle = asString(map['publicHandle']) ?? s.publicHandle;
+    s.keepAwakeDuringSession =
+        asBool(map['keepAwakeDuringSession'], s.keepAwakeDuringSession);
+    s.journalCampaignMode =
+        asBool(map['journalCampaignMode'], s.journalCampaignMode);
+    s.journalScrollMode =
+        asBool(map['journalScrollMode'], s.journalScrollMode);
+    s.journalTaskMode = asBool(map['journalTaskMode'], s.journalTaskMode);
+    s.journalFriendsVisibility =
+        asBool(map['journalFriendsVisibility'], s.journalFriendsVisibility);
+    if (map.containsKey('focusmateLinkState') ||
+        map.containsKey('focusmateApiKey')) {
+      final link = asString(map['focusmateLinkState']);
+      final key = asString(map['focusmateApiKey']) ?? '';
+      if (link == UserSettingsModel.focusmateLinkOff ||
+          (link == null && key.isEmpty)) {
+        s.focusmateLinkState = UserSettingsModel.focusmateLinkOff;
+        s.focusmateApiKey = '';
+        s.focusmateDisplayName = '';
+      } else {
+        s.focusmateLinkState = UserSettingsModel.focusmateLinkOn;
+        s.focusmateApiKey = key;
+        s.focusmateDisplayName =
+            asString(map['focusmateDisplayName']) ?? s.focusmateDisplayName;
+      }
+    }
     s.rogueChallengeList = RogueChallengeDefaults.normalize(
       s.rogueChallengeList,
       includeDev: false,
     );
     return s;
+  }
+
+  static Map<String, dynamic> configToMap(ConfigModel c) {
+    return {
+      'playAudioOnRepeat': c.playAudioOnRepeat,
+      'randomizeAudio': c.randomizeAudio,
+      'showPhotoButton': c.showPhotoButton,
+      'showAudioRecordButton': c.showAudioRecordButton,
+    };
+  }
+
+  static ConfigModel configFromMap(
+    Map<String, dynamic> map, [
+    ConfigModel? base,
+  ]) {
+    final c = base ?? ConfigModel();
+    c.playAudioOnRepeat = asBool(map['playAudioOnRepeat'], c.playAudioOnRepeat);
+    c.randomizeAudio = asBool(map['randomizeAudio'], c.randomizeAudio);
+    c.showPhotoButton = asBool(map['showPhotoButton'], c.showPhotoButton);
+    c.showAudioRecordButton =
+        asBool(map['showAudioRecordButton'], c.showAudioRecordButton);
+    return c;
   }
 
   static Map<String, dynamic> progressToMap(UserProgressModel p) {
@@ -398,6 +471,430 @@ class SoloSnapshotCodec {
     );
   }
 
+  static Map<String, dynamic> workoutSetToMap(WorkoutSetModel s) {
+    return {
+      'id': s.id,
+      'exerciseId': s.exerciseId,
+      'reps': s.reps,
+      'measurementType': s.measurementType,
+      'value': s.value,
+      'restTimeSeconds': s.restTimeSeconds,
+      'isCompleted': s.isCompleted,
+      'completedAt': s.completedAt?.toIso8601String(),
+      'notes': s.notes,
+      'targetReps': s.targetReps,
+      'targetMeasurementType': s.targetMeasurementType,
+      'targetValue': s.targetValue,
+    };
+  }
+
+  static WorkoutSetModel workoutSetFromMap(Map<String, dynamic> map) {
+    return WorkoutSetModel(
+      id: asString(map['id']) ?? '',
+      exerciseId: asString(map['exerciseId']) ?? '',
+      reps: asInt(map['reps']),
+      measurementType: asString(map['measurementType']) ?? 'kg',
+      value: asDouble(map['value']),
+      restTimeSeconds: asInt(map['restTimeSeconds'], 60),
+      isCompleted: asBool(map['isCompleted']),
+      completedAt: asDate(map['completedAt']),
+      notes: asString(map['notes']),
+      targetReps: map['targetReps'] == null ? null : asInt(map['targetReps']),
+      targetMeasurementType: asString(map['targetMeasurementType']),
+      targetValue: asDouble(map['targetValue']),
+    );
+  }
+
+  static Map<String, dynamic> exerciseToMap(ExerciseModel e) {
+    return {
+      'clientId': e.id,
+      'id': e.id,
+      'name': e.name,
+      'description': e.description,
+      'category': e.category,
+      'muscleGroup': e.muscleGroup,
+      'equipment': e.equipment,
+      'difficulty': e.difficulty,
+      'instructions': e.instructions,
+      'videoUrl': e.videoUrl,
+      'imageUrl': e.imageUrl,
+      'isCustom': e.isCustom,
+      'createdAt': e.createdAt.toIso8601String(),
+      'modifiedAt': e.modifiedAt?.toIso8601String(),
+      'tags': e.tags,
+      'isArchived': e.isArchived,
+      'timesPerformed': e.timesPerformed,
+      'personalRecord': e.personalRecord,
+      'personalRecordUnit': e.personalRecordUnit,
+      'personalRecordDate': e.personalRecordDate?.toIso8601String(),
+      'lastWorkoutReps': e.lastWorkoutReps,
+      'lastWorkoutWeights': e.lastWorkoutWeights,
+      'lastWorkoutDate': e.lastWorkoutDate?.toIso8601String(),
+      'measurementUnit': e.measurementUnit,
+      'isBookmarked': e.isBookmarked,
+      'audioFile': e.audioFile,
+      'updatedAt': (e.modifiedAt ?? e.createdAt).toUtc().toIso8601String(),
+    };
+  }
+
+  static ExerciseModel exerciseFromMap(Map<String, dynamic> map) {
+    return ExerciseModel(
+      id: asString(map['clientId']) ?? asString(map['id']) ?? '',
+      name: asString(map['name']) ?? 'Exercise',
+      description: asString(map['description']) ?? '',
+      category: asString(map['category']) ?? 'strength',
+      muscleGroup: asString(map['muscleGroup']) ?? 'full_body',
+      equipment: asString(map['equipment']) ?? 'bodyweight',
+      difficulty: asString(map['difficulty']) ?? 'beginner',
+      instructions: _stringList(map['instructions']),
+      videoUrl: asString(map['videoUrl']),
+      imageUrl: asString(map['imageUrl']),
+      isCustom: asBool(map['isCustom']),
+      createdAt: asDate(map['createdAt']) ?? DateTime.now(),
+      modifiedAt: asDate(map['modifiedAt']),
+      tags: _stringList(map['tags']),
+      isArchived: asBool(map['isArchived']),
+      timesPerformed: asInt(map['timesPerformed']),
+      personalRecord: asDouble(map['personalRecord']),
+      personalRecordUnit: asString(map['personalRecordUnit']),
+      personalRecordDate: asDate(map['personalRecordDate']),
+      lastWorkoutReps:
+          map['lastWorkoutReps'] == null ? null : _intList(map['lastWorkoutReps'], const []),
+      lastWorkoutWeights: _nullableDoubleList(map['lastWorkoutWeights']),
+      lastWorkoutDate: asDate(map['lastWorkoutDate']),
+      measurementUnit: asString(map['measurementUnit']) ?? 'kg',
+      isBookmarked: asBool(map['isBookmarked']),
+      audioFile: asString(map['audioFile']),
+    );
+  }
+
+  static Map<String, dynamic> routineToMap(WorkoutRoutineModel r) {
+    return {
+      'clientId': r.id,
+      'id': r.id,
+      'name': r.name,
+      'description': r.description,
+      'exerciseIds': r.exerciseIds,
+      'exerciseSets': {
+        for (final e in r.exerciseSets.entries)
+          e.key: e.value.map(workoutSetToMap).toList(),
+      },
+      'category': r.category,
+      'difficulty': r.difficulty,
+      'estimatedDurationMinutes': r.estimatedDurationMinutes,
+      'tags': r.tags,
+      'isTemplate': r.isTemplate,
+      'isFavorite': r.isFavorite,
+      'createdAt': r.createdAt.toIso8601String(),
+      'modifiedAt': r.modifiedAt?.toIso8601String(),
+      'timesCompleted': r.timesCompleted,
+      'lastCompletedAt': r.lastCompletedAt?.toIso8601String(),
+      'isArchived': r.isArchived,
+      'notes': r.notes,
+      'targetMuscleGroups': r.targetMuscleGroups,
+      'createdBy': r.createdBy,
+      'updatedAt': (r.modifiedAt ?? r.lastCompletedAt ?? r.createdAt)
+          .toUtc()
+          .toIso8601String(),
+    };
+  }
+
+  static WorkoutRoutineModel routineFromMap(Map<String, dynamic> map) {
+    final sets = <String, List<WorkoutSetModel>>{};
+    final rawSets = map['exerciseSets'];
+    if (rawSets is Map) {
+      rawSets.forEach((k, v) {
+        if (v is! List) return;
+        sets[k.toString()] = [
+          for (final item in v)
+            if (item is Map) workoutSetFromMap(asStringKeyedMap(item)),
+        ];
+      });
+    }
+    return WorkoutRoutineModel(
+      id: asString(map['clientId']) ?? asString(map['id']) ?? '',
+      name: asString(map['name']) ?? 'Routine',
+      description: asString(map['description']) ?? '',
+      exerciseIds: _stringList(map['exerciseIds']),
+      exerciseSets: sets,
+      category: asString(map['category']) ?? 'custom',
+      difficulty: asString(map['difficulty']) ?? 'beginner',
+      estimatedDurationMinutes: asInt(map['estimatedDurationMinutes'], 30),
+      tags: _stringList(map['tags']),
+      isTemplate: asBool(map['isTemplate'], true),
+      isFavorite: asBool(map['isFavorite']),
+      createdAt: asDate(map['createdAt']) ?? DateTime.now(),
+      modifiedAt: asDate(map['modifiedAt']),
+      timesCompleted: asInt(map['timesCompleted']),
+      lastCompletedAt: asDate(map['lastCompletedAt']),
+      isArchived: asBool(map['isArchived']),
+      notes: asString(map['notes']),
+      targetMuscleGroups: _stringList(map['targetMuscleGroups']),
+      createdBy: asString(map['createdBy']) ?? 'user',
+    );
+  }
+
+  static Map<String, dynamic> setCategoryToMap(WorkoutSetCategoryModel s) {
+    return {
+      'clientId': s.id,
+      'id': s.id,
+      'name': s.name,
+      'position': s.position,
+      'description': s.description,
+      'exerciseIds': s.exerciseIds,
+      'color': s.color,
+      'isActive': s.isActive,
+      'createdAt': s.createdAt.toIso8601String(),
+      'modifiedAt': s.modifiedAt?.toIso8601String(),
+      'lastPerformanceDate': s.lastPerformanceDate?.toIso8601String(),
+      'updatedAt': (s.modifiedAt ?? s.lastPerformanceDate ?? s.createdAt)
+          .toUtc()
+          .toIso8601String(),
+    };
+  }
+
+  static WorkoutSetCategoryModel setCategoryFromMap(Map<String, dynamic> map) {
+    return WorkoutSetCategoryModel(
+      id: asString(map['clientId']) ?? asString(map['id']) ?? '',
+      name: asString(map['name']) ?? 'Set',
+      position: asInt(map['position']),
+      description: asString(map['description']) ?? '',
+      exerciseIds: _stringList(map['exerciseIds']),
+      color: asString(map['color']),
+      isActive: asBool(map['isActive'], true),
+      createdAt: asDate(map['createdAt']) ?? DateTime.now(),
+      modifiedAt: asDate(map['modifiedAt']),
+      lastPerformanceDate: asDate(map['lastPerformanceDate']),
+    );
+  }
+
+  static Map<String, dynamic> rewardToMap(RewardModel r) {
+    return {
+      'clientId': r.id,
+      'id': r.id,
+      'title': r.title,
+      'description': r.description,
+      'pointsCost': r.pointsCost,
+      'category': r.category,
+      'iconName': r.iconName,
+      'color': r.color,
+      'isActive': r.isActive,
+      'isCustom': r.isCustom,
+      'createdAt': r.createdAt.toIso8601String(),
+      'purchasedAt': r.purchasedAt?.toIso8601String(),
+      'timesPurchased': r.timesPurchased,
+      'isRecurring': r.isRecurring,
+      'maxPurchases': r.maxPurchases,
+      'metadata': r.metadata,
+      'tags': r.tags,
+      'priority': r.priority,
+      'updatedAt': (r.purchasedAt ?? r.createdAt).toUtc().toIso8601String(),
+    };
+  }
+
+  static RewardModel rewardFromMap(Map<String, dynamic> map) {
+    return RewardModel(
+      id: asString(map['clientId']) ?? asString(map['id']) ?? '',
+      title: asString(map['title']) ?? 'Reward',
+      description: asString(map['description']) ?? '',
+      pointsCost: asInt(map['pointsCost']),
+      category: asString(map['category']) ?? 'general',
+      iconName: asString(map['iconName']),
+      color: asString(map['color']),
+      isActive: asBool(map['isActive'], true),
+      isCustom: asBool(map['isCustom'], true),
+      createdAt: asDate(map['createdAt']) ?? DateTime.now(),
+      purchasedAt: asDate(map['purchasedAt']),
+      timesPurchased: asInt(map['timesPurchased']),
+      isRecurring: asBool(map['isRecurring'], true),
+      maxPurchases:
+          map['maxPurchases'] == null ? null : asInt(map['maxPurchases']),
+      metadata: asStringKeyedMap(map['metadata']),
+      tags: _stringList(map['tags']),
+      priority: asInt(map['priority']),
+    );
+  }
+
+  static Map<String, dynamic> habitToMap(HabitTrackerModel h) {
+    return {
+      'clientId': h.id,
+      'id': h.id,
+      'name': h.name,
+      'description': h.description,
+      'type': h.type,
+      'targetId': h.targetId,
+      'frequency': h.frequency,
+      'targetCount': h.targetCount,
+      'completedDates':
+          h.completedDates.map((d) => d.toIso8601String()).toList(),
+      'createdAt': h.createdAt.toIso8601String(),
+      'archivedAt': h.archivedAt?.toIso8601String(),
+      'isActive': h.isActive,
+      'iconName': h.iconName,
+      'color': h.color,
+      'tags': h.tags,
+      'weeklyStats': h.weeklyStats,
+      'currentStreak': h.currentStreak,
+      'longestStreak': h.longestStreak,
+      'lastCompletedAt': h.lastCompletedAt?.toIso8601String(),
+      'notes': h.notes,
+      'updatedAt': (h.lastCompletedAt ?? h.archivedAt ?? h.createdAt)
+          .toUtc()
+          .toIso8601String(),
+    };
+  }
+
+  static HabitTrackerModel habitFromMap(Map<String, dynamic> map) {
+    return HabitTrackerModel(
+      id: asString(map['clientId']) ?? asString(map['id']) ?? '',
+      name: asString(map['name']) ?? 'Habit',
+      description: asString(map['description']) ?? '',
+      type: asString(map['type']) ?? 'custom',
+      targetId: asString(map['targetId']),
+      frequency: asString(map['frequency']) ?? 'daily',
+      targetCount: asInt(map['targetCount'], 1),
+      completedDates: _dateList(map['completedDates']),
+      createdAt: asDate(map['createdAt']) ?? DateTime.now(),
+      archivedAt: asDate(map['archivedAt']),
+      isActive: asBool(map['isActive'], true),
+      iconName: asString(map['iconName']),
+      color: asString(map['color']),
+      tags: _stringList(map['tags']),
+      weeklyStats: _stringIntMap(map['weeklyStats'], const {}),
+      currentStreak: asInt(map['currentStreak']),
+      longestStreak: asInt(map['longestStreak']),
+      lastCompletedAt: asDate(map['lastCompletedAt']),
+      notes: _stringList(map['notes']),
+    );
+  }
+
+  static Map<String, dynamic> customCardToMap(CardModel c) {
+    return {
+      'clientId': c.id,
+      'id': c.id,
+      'type': c.type,
+      'title': c.title,
+      'description': c.description,
+      'category': c.category,
+      'pointsCost': c.pointsCost,
+      'isAcquired': c.isAcquired,
+      'createdAt': c.createdAt.toIso8601String(),
+      'acquiredAt': c.acquiredAt?.toIso8601String(),
+      'isSystem': c.isSystem,
+      'quotePerson': c.quotePerson,
+      'quoteText': c.quoteText,
+      'imageIndex': c.imageIndex,
+      'metadata': c.metadata,
+      'acquisitionCount': c.acquisitionCount,
+      'acquisitionHistory':
+          c.acquisitionHistory.map((d) => d.toIso8601String()).toList(),
+      'unlockTargetId': c.unlockTargetId,
+      'rarity': c.rarity,
+      'isStarter': c.isStarter,
+      'updatedAt': (c.acquiredAt ?? c.createdAt).toUtc().toIso8601String(),
+    };
+  }
+
+  static CardModel customCardFromMap(Map<String, dynamic> map) {
+    return CardModel(
+      id: asString(map['clientId']) ?? asString(map['id']) ?? '',
+      type: asString(map['type']) ?? 'collection',
+      title: asString(map['title']) ?? 'Card',
+      description: asString(map['description']) ?? '',
+      category: asString(map['category']) ?? 'collection',
+      pointsCost: asInt(map['pointsCost']),
+      isAcquired: asBool(map['isAcquired']),
+      createdAt: asDate(map['createdAt']) ?? DateTime.now(),
+      acquiredAt: asDate(map['acquiredAt']),
+      isSystem: asBool(map['isSystem']),
+      quotePerson: asString(map['quotePerson']),
+      quoteText: asString(map['quoteText']),
+      imageIndex: map['imageIndex'] == null ? null : asInt(map['imageIndex']),
+      metadata: asStringKeyedMap(map['metadata']),
+      acquisitionCount: asInt(map['acquisitionCount']),
+      acquisitionHistory: _dateList(map['acquisitionHistory']),
+      unlockTargetId: asString(map['unlockTargetId']),
+      rarity: asString(map['rarity']) ?? 'common',
+      isStarter: asBool(map['isStarter']),
+    );
+  }
+
+  static Map<String, dynamic> cardProgressToMap(CardModel c) {
+    return {
+      'clientId': c.id,
+      'id': c.id,
+      'isAcquired': c.isAcquired,
+      'acquiredAt': c.acquiredAt?.toIso8601String(),
+      'acquisitionCount': c.acquisitionCount,
+      'acquisitionHistory':
+          c.acquisitionHistory.map((d) => d.toIso8601String()).toList(),
+      'updatedAt': (c.acquiredAt ?? c.createdAt).toUtc().toIso8601String(),
+    };
+  }
+
+  static Map<String, dynamic> roomToMap(
+    RoomModel room, [
+    RoomManagementModel? mgmt,
+  ]) {
+    final config = mgmt ?? const RoomManagementModel();
+    return {
+      'clientId': room.id,
+      'id': room.id,
+      'name': room.name,
+      'description': room.description,
+      'iconAssetPath': room.iconAssetPath,
+      'isActive': room.isActive,
+      'createdAt': room.createdAt.toIso8601String(),
+      'selectedTracks': config.selectedTracks,
+      'selectedVisuals':
+          config.selectedVisuals.map((v) => v.toMap()).toList(),
+      'volume': config.volume,
+      'phrases': config.phrases,
+      'updatedAt': room.createdAt.toUtc().toIso8601String(),
+    };
+  }
+
+  static RoomModel roomFromMap(Map<String, dynamic> map) {
+    return RoomModel(
+      id: asString(map['clientId']) ?? asString(map['id']) ?? '',
+      name: asString(map['name']) ?? 'Room',
+      description: asString(map['description']),
+      iconAssetPath: asString(map['iconAssetPath']),
+      isActive: asBool(map['isActive'], true),
+      createdAt: asDate(map['createdAt']),
+    );
+  }
+
+  static RoomManagementModel roomMgmtFromMap(Map<String, dynamic> map) {
+    return RoomManagementModel.fromMap(map);
+  }
+
+  static Map<String, dynamic> ledgerToMap(MotivationPointsTransactionModel t) {
+    return {
+      'clientId': t.id,
+      'id': t.id,
+      'kind': t.kind,
+      'amount': t.amount,
+      'source': t.source,
+      'createdAt': t.createdAt.toIso8601String(),
+      'metadata': t.metadata,
+      'updatedAt': t.createdAt.toUtc().toIso8601String(),
+    };
+  }
+
+  static MotivationPointsTransactionModel ledgerFromMap(
+    Map<String, dynamic> map,
+  ) {
+    return MotivationPointsTransactionModel(
+      id: asString(map['clientId']) ?? asString(map['id']) ?? '',
+      kind: asString(map['kind']) ?? 'earned',
+      amount: asInt(map['amount']),
+      source: asString(map['source']) ?? '',
+      createdAt: asDate(map['createdAt']) ?? DateTime.now(),
+      metadata: asStringKeyedMap(map['metadata']),
+    );
+  }
+
   static Map<String, int> _stringIntMap(dynamic raw, Map<String, int> fallback) {
     if (raw is! Map) return Map<String, int>.from(fallback);
     final out = <String, int>{};
@@ -413,5 +910,20 @@ class SoloSnapshotCodec {
   static List<int> _intList(dynamic raw, List<int> fallback) {
     if (raw is! List) return List<int>.from(fallback);
     return raw.map((e) => asInt(e)).toList();
+  }
+
+  static List<DateTime> _dateList(dynamic raw) {
+    if (raw is! List) return [];
+    return [
+      for (final item in raw)
+        if (asDate(item) != null) asDate(item)!,
+    ];
+  }
+
+  static List<double?>? _nullableDoubleList(dynamic raw) {
+    if (raw is! List) return null;
+    return [
+      for (final item in raw) item == null ? null : asDouble(item),
+    ];
   }
 }

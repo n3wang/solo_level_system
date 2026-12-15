@@ -7,6 +7,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:solo_level_system/models/pomodoro_model.dart';
 import 'package:solo_level_system/models/project_model.dart';
+import 'package:solo_level_system/models/user_settings_model.dart';
+import 'package:solo_level_system/services/auth_service.dart';
 import 'package:solo_level_system/services/pomodoro_session_service.dart';
 import 'package:solo_level_system/services/solo_sync_service.dart';
 import 'package:solo_level_system/utils/dev_data.dart';
@@ -56,14 +58,22 @@ class FocusmateService {
 
   Timer? _periodic;
   bool _started = false;
+  bool _applyingAccount = false;
   Completer<FocusmateSyncResult>? _inflight;
 
   Future<void> restore() async {
-    final key = await apiKey();
-    connected.value = key != null && key.isNotEmpty && _flagBool(_connectedKey);
-    displayName.value = _flagString(_nameKey);
+    await applyFromAccount();
+    if (!connected.value) {
+      final key = await apiKey();
+      connected.value =
+          key != null && key.isNotEmpty && _flagBool(_connectedKey);
+      displayName.value = _flagString(_nameKey);
+    }
     final raw = _flagString(_lastSyncKey);
     lastSyncAt.value = raw == null ? null : DateTime.tryParse(raw);
+    if (AccountSession.instance.loggedIn.value) {
+      await migrateLocalLinkToAccount();
+    }
   }
 
   /// Call once after Hive is open: restore state, sync if connected, then
@@ -87,7 +97,19 @@ class FocusmateService {
     _started = false;
   }
 
-  Future<String?> apiKey() => _secure.read(key: _keyStorage);
+  Future<String?> apiKey() async {
+    try {
+      final stored = await _secure.read(key: _keyStorage);
+      if (stored != null && stored.isNotEmpty) return stored;
+    } catch (_) {}
+    final settings = _liveSettings();
+    if (settings != null &&
+        settings.focusmateLinkState == UserSettingsModel.focusmateLinkOn &&
+        settings.focusmateApiKey.isNotEmpty) {
+      return settings.focusmateApiKey;
+    }
+    return null;
+  }
 
   Future<FocusmateSyncResult> connect(String rawKey) async {
     final key = rawKey.trim();
@@ -105,6 +127,7 @@ class FocusmateService {
       await _setFlag(_nameKey, name);
       connected.value = true;
       displayName.value = name;
+      await _writeAccountLink(linked: true, apiKey: key, displayName: name);
       return syncNow(initialWindow: true);
     } catch (e) {
       return FocusmateSyncResult(error: _friendlyError(e));
@@ -112,11 +135,96 @@ class FocusmateService {
   }
 
   Future<void> disconnect() async {
-    await _secure.delete(key: _keyStorage);
+    await clearLocal();
+    await _writeAccountLink(linked: false);
+  }
+
+  /// Drop the key on this device and blank local settings fields. User
+  /// disconnect also writes an account tombstone via [disconnect].
+  Future<void> clearLocal() async {
+    try {
+      await _secure.delete(key: _keyStorage);
+    } catch (_) {}
     await _setFlag(_connectedKey, false);
     await _setFlag(_nameKey, null);
+    await _setFlag(_lastSyncKey, null);
     connected.value = false;
     displayName.value = null;
+    lastSyncAt.value = null;
+    if (!_applyingAccount) {
+      await _clearAccountFieldsLocally();
+    }
+  }
+
+  /// Copy a device-only link into synced settings so the next account
+  /// push carries it. No-op when already stored or nothing is connected.
+  Future<void> migrateLocalLinkToAccount() async {
+    if (!AccountSession.instance.loggedIn.value) return;
+    final settings = _liveSettings();
+    if (settings != null &&
+        (settings.focusmateLinkState == UserSettingsModel.focusmateLinkOn ||
+            settings.focusmateLinkState == UserSettingsModel.focusmateLinkOff)) {
+      return;
+    }
+    final key = await apiKey();
+    if (key == null || key.isEmpty || !connected.value) return;
+    await _writeAccountLink(
+      linked: true,
+      apiKey: key,
+      displayName: displayName.value,
+    );
+  }
+
+  /// After Solo settings sync: adopt the account's Focusmate link (or the
+  /// account's disconnect) on this device.
+  Future<void> applyFromAccount() async {
+    if (_applyingAccount) return;
+    final settings = _liveSettings();
+    if (settings == null) return;
+    final state = settings.focusmateLinkState;
+    if (state != UserSettingsModel.focusmateLinkOn &&
+        state != UserSettingsModel.focusmateLinkOff) {
+      return;
+    }
+
+    _applyingAccount = true;
+    try {
+      if (state == UserSettingsModel.focusmateLinkOff ||
+          settings.focusmateApiKey.isEmpty) {
+        if (connected.value || ((await apiKey())?.isNotEmpty ?? false)) {
+          await clearLocal();
+        }
+        return;
+      }
+
+      final incoming = settings.focusmateApiKey;
+      final current = await apiKey();
+      final already =
+          current == incoming && connected.value && _flagBool(_connectedKey);
+      if (already) {
+        if (settings.focusmateDisplayName.isNotEmpty &&
+            displayName.value != settings.focusmateDisplayName) {
+          displayName.value = settings.focusmateDisplayName;
+          await _setFlag(_nameKey, settings.focusmateDisplayName);
+        }
+        return;
+      }
+
+      try {
+        await _secure.write(key: _keyStorage, value: incoming);
+      } catch (_) {}
+      await _setFlag(_connectedKey, true);
+      final name = settings.focusmateDisplayName.isNotEmpty
+          ? settings.focusmateDisplayName
+          : 'Focusmate';
+      await _setFlag(_nameKey, name);
+      connected.value = true;
+      displayName.value = name;
+      unawaited(syncSilently());
+    } catch (_) {
+    } finally {
+      _applyingAccount = false;
+    }
   }
 
   /// Quiet background sync — no-op when disconnected or already syncing.
@@ -174,11 +282,15 @@ class FocusmateService {
       if (start.isBefore(floor)) start = floor;
     }
 
-    final payload = await _getJson(
-      '/sessions?start=${Uri.encodeQueryComponent(start.toIso8601String())}'
-      '&end=${Uri.encodeQueryComponent(end.toIso8601String())}',
-      key: key,
-    );
+      if (!Hive.isBoxOpen('pomodoros')) {
+        return const FocusmateSyncResult(error: 'Focus data is not ready yet');
+      }
+
+      final payload = await _getJson(
+        '/sessions?start=${Uri.encodeQueryComponent(_isoUtc(start))}'
+        '&end=${Uri.encodeQueryComponent(_isoUtc(end))}',
+        key: key,
+      );
     final rawSessions = payload['sessions'];
     final sessions = <Map<String, dynamic>>[];
     if (rawSessions is List) {
@@ -403,15 +515,78 @@ class FocusmateService {
     return <String, dynamic>{};
   }
 
+  static String _isoUtc(DateTime value) {
+    final utc = value.toUtc();
+    final raw = utc.toIso8601String();
+    return raw.endsWith('Z') ? raw : '${raw}Z';
+  }
+
   String _friendlyError(Object e) {
     final text = e.toString();
     if (text.contains('401') || text.contains('403')) {
       return 'Invalid Focusmate API key';
     }
-    if (text.contains('SocketException') || text.contains('Timeout')) {
+    if (text.contains('429')) {
+      return 'Focusmate is busy — try again in a minute';
+    }
+    if (text.contains('SocketException') ||
+        text.contains('Timeout') ||
+        text.contains('Failed host lookup')) {
       return 'Could not reach Focusmate';
     }
+    if (text.contains('HiveError')) {
+      return 'Could not save Focusmate sessions';
+    }
     return 'Focusmate error';
+  }
+
+  UserSettingsModel? _liveSettings() {
+    if (!Hive.isBoxOpen('userSettings')) return null;
+    return Hive.box<UserSettingsModel>('userSettings').get('settings');
+  }
+
+  Future<void> _writeAccountLink({
+    required bool linked,
+    String? apiKey,
+    String? displayName,
+  }) async {
+    if (_applyingAccount) return;
+    if (!Hive.isBoxOpen('userSettings')) return;
+    final box = Hive.box<UserSettingsModel>('userSettings');
+    final settings = box.get('settings') ?? UserSettingsModel();
+    settings.focusmateLinkState = linked
+        ? UserSettingsModel.focusmateLinkOn
+        : UserSettingsModel.focusmateLinkOff;
+    settings.focusmateApiKey = linked ? (apiKey ?? '') : '';
+    settings.focusmateDisplayName = linked ? (displayName ?? '') : '';
+    if (settings.isInBox) {
+      await settings.save();
+    } else {
+      await box.put('settings', settings);
+    }
+    if (AccountSession.instance.loggedIn.value) {
+      SoloSyncService.instance.schedulePush();
+    }
+  }
+
+  Future<void> _clearAccountFieldsLocally() async {
+    if (!Hive.isBoxOpen('userSettings')) return;
+    final box = Hive.box<UserSettingsModel>('userSettings');
+    final settings = box.get('settings');
+    if (settings == null) return;
+    if (settings.focusmateApiKey.isEmpty &&
+        settings.focusmateDisplayName.isEmpty &&
+        settings.focusmateLinkState.isEmpty) {
+      return;
+    }
+    settings.focusmateApiKey = '';
+    settings.focusmateDisplayName = '';
+    settings.focusmateLinkState = '';
+    if (settings.isInBox) {
+      await settings.save();
+    } else {
+      await box.put('settings', settings);
+    }
   }
 
   Future<Box> _flags() async {

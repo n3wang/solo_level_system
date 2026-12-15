@@ -1519,7 +1519,7 @@ class _ProjectsManagementScreenState extends State<ProjectsManagementScreen> {
       }
 
       final box = Hive.box<ProjectModel>('projects');
-      await box.add(project);
+      await box.put(project.id, project);
       print('Project saved to Hive');
 
       setState(() {

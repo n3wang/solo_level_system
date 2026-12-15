@@ -114,7 +114,7 @@ class ProjectSeedService {
     }
 
     if (existing == null) {
-      await box.add(template);
+      await box.put(template.id, template);
       return;
     }
 

@@ -387,6 +387,7 @@ void main() async {
       await SoloSyncService.instance.attachWatchers();
       SoloSyncService.instance.retryOutbox();
       JournalShareService.instance.flush();
+      await JournalService.migrateFlagsIntoSettings();
       // Focusmate: restore key, sync once at launch, then every 10 minutes.
       unawaited(FocusmateService.instance.startBackgroundSync());
     } catch (e) {

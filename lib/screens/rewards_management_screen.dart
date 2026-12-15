@@ -680,9 +680,12 @@ class _RewardsManagementScreenState extends State<RewardsManagementScreen>
                       final box = Hive.box<CardModel>(
                         'motivationItems',
                       );
-                      await box.add(
+                      final cardId =
+                          'quick_${selectedType}_${DateTime.now().millisecondsSinceEpoch}';
+                      await box.put(
+                        cardId,
                         CardModel(
-                          id: 'quick_${selectedType}_${DateTime.now().millisecondsSinceEpoch}',
+                          id: cardId,
                           type: selectedType,
                           title: title,
                           description: description.isEmpty
@@ -833,7 +836,7 @@ class _RewardsManagementScreenState extends State<RewardsManagementScreen>
     );
 
     final box = Hive.box<RewardModel>('rewards');
-    await box.add(reward);
+    await box.put(reward.id, reward);
 
     setState(() {
       rewards.add(reward);

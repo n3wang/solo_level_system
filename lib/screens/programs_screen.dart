@@ -9,6 +9,7 @@ import 'package:solo_level_system/widgets/workout_icon_widget.dart';
 import 'package:solo_level_system/widgets/common/index.dart';
 import 'package:solo_level_system/screens/program_running_screen.dart';
 import 'package:solo_level_system/screens/manage_programs_screen.dart';
+import 'package:solo_level_system/screens/run_session_screen.dart';
 
 class ProgramsScreen extends StatefulWidget {
   const ProgramsScreen({super.key});
@@ -61,21 +62,29 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: ValueListenableBuilder(
-        valueListenable:
-            Hive.box<TimedWorkoutModel>('timedWorkouts').listenable(),
+        valueListenable: Hive.box<TimedWorkoutModel>(
+          'timedWorkouts',
+        ).listenable(),
         builder: (context, Box<TimedWorkoutModel> box, _) {
           final subscribed = _subscribedPrograms(box);
 
           if (subscribed.isEmpty) {
-            return EmptyState(
-              icon: Icons.fitness_center,
-              title: 'No Subscribed Programs',
-              subtitle: 'Open Manage to subscribe or create a program',
-              action: PrimaryActionButton(
-                text: 'Manage',
-                icon: Icons.tune,
-                onPressed: _openManage,
-              ),
+            return Column(
+              children: [
+                const RunProgramBar(),
+                Expanded(
+                  child: EmptyState(
+                    icon: Icons.fitness_center,
+                    title: 'No Subscribed Programs',
+                    subtitle: 'Open Manage to subscribe or create a program',
+                    action: PrimaryActionButton(
+                      text: 'Manage',
+                      icon: Icons.tune,
+                      onPressed: _openManage,
+                    ),
+                  ),
+                ),
+              ],
             );
           }
 
@@ -95,6 +104,7 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
 
           return Column(
             children: [
+              const RunProgramBar(),
               _buildSubscriptionChips(subscribed, safeIndex),
               Expanded(
                 child: PageView.builder(
@@ -368,9 +378,9 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
       if (images.length >= 16) break;
       ExerciseModel? exercise = exercisesBox.get(item.workoutId);
       exercise ??= exercisesBox.values.cast<ExerciseModel?>().firstWhere(
-            (ex) => ex?.id == item.workoutId,
-            orElse: () => null,
-          );
+        (ex) => ex?.id == item.workoutId,
+        orElse: () => null,
+      );
       if (exercise == null) continue;
       if (exercise.name.toLowerCase() == 'break' ||
           exercise.name.toLowerCase() == 'rest') {
@@ -399,8 +409,9 @@ class _ProgramIndexChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final selectedColor = AppColorPalette.grey800;
-    final unselectedTextColor =
-        isDark ? AppColorPalette.grey300 : AppColorPalette.grey800;
+    final unselectedTextColor = isDark
+        ? AppColorPalette.grey300
+        : AppColorPalette.grey800;
 
     return GestureDetector(
       onTap: onTap,

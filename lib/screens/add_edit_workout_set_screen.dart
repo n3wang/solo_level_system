@@ -278,7 +278,7 @@ class _AddEditWorkoutSetScreenState extends State<AddEditWorkoutSetScreen> {
           createdAt: DateTime.now(),
         );
 
-        await box.add(newSet);
+        await box.put(newSet.id, newSet);
       }
 
       if (mounted) {

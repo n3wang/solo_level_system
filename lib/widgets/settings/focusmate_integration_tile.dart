@@ -66,7 +66,7 @@ class _FocusmateIntegrationTileState extends State<FocusmateIntegrationTile> {
         title: const Text('Disconnect Focusmate?'),
         content: const Text(
           'Imported sessions stay in your journal and timer history. '
-          'Only the API link is removed.',
+          'The API link is removed from this Solo account on every device.',
         ),
         actions: [
           TextButton(
@@ -180,7 +180,8 @@ class _FocusmateIntegrationTileState extends State<FocusmateIntegrationTile> {
                   Text(
                     'Create an API key in Focusmate → Settings, then paste it here. '
                     'We import the last 30 days (blue squares on the timer), '
-                    'then sync quietly every 10 minutes.',
+                    'then sync quietly every 10 minutes. The link follows your '
+                    'Solo account, so other signed-in devices pick it up.',
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),

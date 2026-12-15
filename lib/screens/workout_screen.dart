@@ -203,7 +203,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           color: AppColorPalette.getColorByIndex(i).value.toString(),
           createdAt: DateTime.now(),
         );
-        await box.add(newSet);
+        await box.put(newSet.id, newSet);
       }
     } else {
       // Update existing sets that are empty or have wrong names
@@ -230,7 +230,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
             color: AppColorPalette.getColorByIndex(i).value.toString(),
             createdAt: DateTime.now(),
           );
-          await box.add(newSet);
+          await box.put(newSet.id, newSet);
         } else if (existingSet.exerciseIds.isEmpty ||
             existingSet.name != defaultSetNames[i]) {
           // Populate empty set or update name
