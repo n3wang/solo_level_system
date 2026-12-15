@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -92,6 +93,7 @@ class CollectibleCardDetailDialog extends StatefulWidget {
 class _CollectibleCardDetailDialogState
     extends State<CollectibleCardDetailDialog> {
   AudioPlayer? _previewPlayer;
+  StreamSubscription<void>? _previewCompleteSub;
   bool _isPreviewing = false;
   int _visualIndex = 0;
   late List<PhyEntry> _phyEntries;
@@ -126,6 +128,7 @@ class _CollectibleCardDetailDialogState
 
   @override
   void dispose() {
+    _previewCompleteSub?.cancel();
     _previewPlayer?.dispose();
     _quoteEditorController.dispose();
     _descriptionEditorController.dispose();
@@ -183,13 +186,36 @@ class _CollectibleCardDetailDialogState
   }
 
   Future<void> _playPreview(String filename) async {
-    final player = _previewPlayer ??= AudioPlayer();
+    final player = _previewPlayer ??= AudioPlayer()
+      ..setReleaseMode(ReleaseMode.stop);
+    _previewCompleteSub ??= player.onPlayerComplete.listen((_) {
+      if (mounted) setState(() => _isPreviewing = false);
+    });
     await player.stop();
     await player.play(AssetSource('audio/lofi/$filename'));
   }
 
   Future<void> _stopPreview() async {
     await _previewPlayer?.stop();
+  }
+
+  Future<void> _toggleMusicPreview(String filename) async {
+    if (_isPreviewing) {
+      await _stopPreview();
+      if (mounted) setState(() => _isPreviewing = false);
+      return;
+    }
+    await _playPreview(filename);
+    if (mounted) setState(() => _isPreviewing = true);
+  }
+
+  Future<void> _onAcquirePressed() async {
+    final navigator = Navigator.of(context);
+    final ok = await _acquire();
+    if (!mounted || !ok) return;
+    await _stopPreview();
+    if (!mounted) return;
+    navigator.pop();
   }
 
   Future<bool> _acquire() async {
@@ -320,16 +346,16 @@ class _CollectibleCardDetailDialogState
     final fullBleed =
         revealed && CollectibleCardLayout.isFullBleedAsset(card.imageAsset);
     final showAcquire = widget.allowAcquire;
+    final alreadyOwned = card.isAcquired;
+    final showAcquireBar = showAcquire && !alreadyOwned;
+    final showMiniAcquire = showAcquire && alreadyOwned;
     final showDelete = card.type == CardType.reward && !widget.acquiredReveal;
-    final showMusic =
-        musicFile != null || (!revealed && card.type == CardType.music);
 
     final cardSize = _detailCardSize(
       context,
       extraBelow:
-          (showAcquire ? 56.0 : 0) +
+          (showAcquireBar ? 56.0 : 0) +
           (showDelete ? 48.0 : 0) +
-          (showMusic ? 52.0 : 0) +
           (widget.acquiredReveal ? 88.0 : 0),
     );
 
@@ -373,14 +399,13 @@ class _CollectibleCardDetailDialogState
                 isPhy: isPhy,
                 visuals: visuals,
                 fullBleed: fullBleed,
+                musicFile: musicFile,
+                miniAcquire: showMiniAcquire,
+                canAttemptAcquire: canAttemptAcquire,
               ),
-              if (showMusic) ...[
-                const SizedBox(height: AppUiSizes.sm),
-                _buildMusicButton(scheme, musicFile),
-              ],
-              if (showAcquire || showDelete) ...[
+              if (showAcquireBar || showDelete) ...[
                 const SizedBox(height: AppUiSizes.md),
-                if (showAcquire)
+                if (showAcquireBar)
                   SizedBox(
                     width: cardSize.width * 0.92,
                     child: PrimaryActionButton(
@@ -389,16 +414,7 @@ class _CollectibleCardDetailDialogState
                           : !canPurchaseReward
                           ? 'Unavailable'
                           : 'acquire [${card.pointsCost}pts]',
-                      onPressed: !canAttemptAcquire
-                          ? null
-                          : () async {
-                              final navigator = Navigator.of(context);
-                              final ok = await _acquire();
-                              if (!mounted || !ok) return;
-                              await _stopPreview();
-                              if (!mounted) return;
-                              navigator.pop();
-                            },
+                      onPressed: !canAttemptAcquire ? null : _onAcquirePressed,
                     ),
                   ),
                 if (showDelete) ...[
@@ -460,6 +476,9 @@ class _CollectibleCardDetailDialogState
     required bool isPhy,
     required List<String> visuals,
     required bool fullBleed,
+    required String? musicFile,
+    required bool miniAcquire,
+    required bool canAttemptAcquire,
   }) {
     final linkedCard = isPhy && revealed
         ? _getLinkedCard(_currentEntry.linkedCardId)
@@ -488,7 +507,14 @@ class _CollectibleCardDetailDialogState
         width: size.width,
         height: size.height,
         child: InkWell(
-          onTap: _toggleDescription,
+          onTap: () {
+            if (musicFile != null) {
+              _toggleMusicPreview(musicFile);
+              return;
+            }
+            _toggleDescription();
+          },
+          onLongPress: musicFile != null ? _toggleDescription : null,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -517,7 +543,7 @@ class _CollectibleCardDetailDialogState
                 Positioned(
                   top: AppUiSizes.sm,
                   left: AppUiSizes.md,
-                  right: 72,
+                  right: miniAcquire ? 128 : 72,
                   child: Align(
                     alignment: Alignment.centerRight,
                     child: CollectibleCardTitlePill(card.title),
@@ -526,7 +552,13 @@ class _CollectibleCardDetailDialogState
               Positioned(
                 top: AppUiSizes.sm,
                 right: AppUiSizes.sm,
-                child: _buildTopActions(scheme, revealed, chip: fullBleed),
+                child: _buildTopActions(
+                  scheme,
+                  revealed,
+                  chip: fullBleed,
+                  miniAcquire: miniAcquire,
+                  canAttemptAcquire: canAttemptAcquire,
+                ),
               ),
               if (visuals.length > 1) ...[
                 Positioned(
@@ -758,6 +790,8 @@ class _CollectibleCardDetailDialogState
     ColorScheme scheme,
     bool revealed, {
     required bool chip,
+    required bool miniAcquire,
+    required bool canAttemptAcquire,
   }) {
     final icons = Row(
       mainAxisSize: MainAxisSize.min,
@@ -777,16 +811,33 @@ class _CollectibleCardDetailDialogState
             setState(() => _isBookmarked = next);
           },
         ),
-        Padding(
-          padding: const EdgeInsets.only(right: AppUiSizes.xs),
-          child: Icon(
-            revealed
-                ? collectibleCategoryIcon(card.category)
-                : Icons.lock_outline,
-            size: 18,
-            color: scheme.onSurface.withValues(alpha: 0.7),
-          ),
-        ),
+        _isPreviewing
+            ? IconButton(
+                tooltip: 'Stop',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                icon: Icon(
+                  Icons.graphic_eq,
+                  size: 18,
+                  color: scheme.primary,
+                ),
+                onPressed: () async {
+                  await _stopPreview();
+                  if (mounted) setState(() => _isPreviewing = false);
+                },
+              )
+            : Padding(
+                padding: const EdgeInsets.only(right: AppUiSizes.xs),
+                child: Icon(
+                  revealed
+                      ? collectibleCategoryIcon(card.category)
+                      : Icons.lock_outline,
+                  size: 18,
+                  color: scheme.onSurface.withValues(alpha: 0.7),
+                ),
+              ),
+        if (miniAcquire) _miniAcquireChip(enabled: canAttemptAcquire),
       ],
     );
     if (!chip) return icons;
@@ -799,38 +850,37 @@ class _CollectibleCardDetailDialogState
     );
   }
 
-  Widget _buildMusicButton(ColorScheme scheme, String? musicFile) {
-    return Material(
-      color: scheme.surface,
-      borderRadius: BorderRadius.circular(AppUiSizes.buttonRadius),
-      child: musicFile != null
-          ? OutlinedButton.icon(
-              onPressed: () async {
-                if (_isPreviewing) {
-                  await _stopPreview();
-                  setState(() => _isPreviewing = false);
-                } else {
-                  await _playPreview(musicFile);
-                  setState(() => _isPreviewing = true);
-                }
-              },
-              icon: Icon(
-                _isPreviewing
-                    ? Icons.stop_circle_outlined
-                    : Icons.play_circle_outline,
-              ),
-              label: Text(_isPreviewing ? 'Stop' : 'Play'),
-            )
-          : OutlinedButton.icon(
-              onPressed: () {
-                showAppSnack(
-                  context,
-                  text: collectibleAcquirePrompt(CardType.music),
-                );
-              },
-              icon: const Icon(Icons.lock_outline),
-              label: const Text('Play'),
+  Widget _miniAcquireChip({required bool enabled}) {
+    final background = Theme.of(context).primaryColor;
+    return Padding(
+      padding: const EdgeInsets.only(
+        left: AppUiSizes.xs,
+        right: AppUiSizes.xs,
+      ),
+      child: Tooltip(
+        message: 'Acquire again',
+        child: TextButton(
+          style: TextButton.styleFrom(
+            backgroundColor: background,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: background.withValues(alpha: 0.35),
+            disabledForegroundColor: Colors.white70,
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            minimumSize: const Size(0, 26),
+            padding: const EdgeInsets.symmetric(horizontal: AppUiSizes.sm),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppUiSizes.buttonRadius),
             ),
+            textStyle: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          onPressed: enabled ? _onAcquirePressed : null,
+          child: Text('${card.pointsCost}pts'),
+        ),
+      ),
     );
   }
 

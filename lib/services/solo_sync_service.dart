@@ -339,9 +339,20 @@ class SoloSyncService with WidgetsBindingObserver {
     _debounce?.cancel();
     _debounce = null;
     try {
-      try {
-        await FocusmateService.instance.clearLocal();
-      } catch (_) {}
+      // The Focusmate key lives on the account. Push it before this device
+      // forgets the copy. A failed push keeps the local key for the next login.
+      var pushed = false;
+      if (AccountSession.instance.loggedIn.value) {
+        try {
+          await FocusmateService.instance.migrateLocalLinkToAccount();
+          pushed = await syncNow();
+        } catch (_) {}
+      }
+      if (pushed) {
+        try {
+          await FocusmateService.instance.clearLocal();
+        } catch (_) {}
+      }
       if (Hive.isBoxOpen('pomodoros')) {
         await Hive.box<PomodoroModel>('pomodoros').clear();
       }
