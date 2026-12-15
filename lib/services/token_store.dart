@@ -79,7 +79,7 @@ class TokenStore {
   }
 
   /// How the current session signed in ('google' / 'email') plus the
-  /// Google display name and photo. Not secret; shown in Settings → Account.
+  /// Google display name and photo. Not secret; shown in Settings → Integrations.
   static Future<Map<String, String>> accountProfile() async {
     final out = <String, String>{};
     for (final key in const [_providerKey, _nameKey, _photoKey]) {

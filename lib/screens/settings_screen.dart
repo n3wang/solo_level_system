@@ -30,13 +30,14 @@ import 'package:solo_level_system/services/token_store.dart';
 import 'package:solo_level_system/services/desktop_shell_service.dart';
 import 'package:solo_level_system/widgets/desktop/hotkey_capture_field.dart';
 import 'package:solo_level_system/widgets/friends/friend_sharing_table.dart';
+import 'package:solo_level_system/widgets/settings/focusmate_integration_tile.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
-  /// Index of the Account tab in [TabController] (before optional Shortcuts).
-  static const int accountTabIndex = AppNav.settingsAccountTab;
+  /// Index of the Integrations tab in [TabController] (before optional Shortcuts).
+  static const int accountTabIndex = AppNav.settingsIntegrationsTab;
 
   @override
   _SettingsScreenState createState() => _SettingsScreenState();
@@ -237,7 +238,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           'Workout',
           'Audio Config',
           'Audio Quality',
-          'Account',
+          'Integrations',
           if (_showShortcutsTab) 'Shortcuts',
         ],
       ),
@@ -252,7 +253,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 _buildWorkoutTab(),
                 _buildAudioConfigTab(),
                 _buildAudioQualityTab(),
-                _buildAccountTab(),
+                _buildIntegrationsTab(),
                 if (_showShortcutsTab) _buildShortcutsTab(),
               ],
             ),
@@ -1044,7 +1045,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     }
   }
 
-  Widget _buildAccountTab() {
+  Widget _buildIntegrationsTab() {
     final session = AccountSession.instance;
     return ValueListenableBuilder<bool>(
       valueListenable: session.loggedIn,
@@ -1052,9 +1053,12 @@ class _SettingsScreenState extends State<SettingsScreen>
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _buildSectionHeader('Account'),
+            _buildSectionHeader('Solo Level account'),
             if (_accountBusy) const LinearProgressIndicator(),
             if (loggedIn) ..._buildSignedInAccount() else ..._buildSignInForm(),
+            const SizedBox(height: 16),
+            _buildSectionHeader('Apps'),
+            const FocusmateIntegrationTile(),
           ],
         );
       },

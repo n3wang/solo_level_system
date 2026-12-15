@@ -76,6 +76,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? audioPath;
   String logStateMessage = "State: ";
   int countCompletedToday = 0;
+  List<String> todaySessionSources = const [];
   bool canSubmitLog = false;
   bool _journalPromptedForSession = false;
   bool _journalOpenInProgress = false;
@@ -177,10 +178,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final last = _lastCompletedSessionDate();
     if (last != null && _isSameCalendarDay(last, now)) return;
 
-    final count = await getTodayCompletedSessions();
+    final sources = await getTodaySessionSources();
     if (!mounted) return;
-    if (countCompletedToday == count) return;
-    setState(() => countCompletedToday = count);
+    if (countCompletedToday == sources.length &&
+        _sameSources(todaySessionSources, sources)) {
+      return;
+    }
+    setState(() {
+      todaySessionSources = sources;
+      countCompletedToday = sources.length;
+    });
+  }
+
+  bool _sameSources(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  Future<void> _reloadTodaySquares() async {
+    try {
+      final sources = await getTodaySessionSources();
+      if (!mounted) return;
+      if (countCompletedToday == sources.length &&
+          _sameSources(todaySessionSources, sources)) {
+        return;
+      }
+      setState(() {
+        todaySessionSources = sources;
+        countCompletedToday = sources.length;
+      });
+    } catch (_) {}
   }
 
   void _onTimerStateChanged() {
@@ -1576,6 +1606,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     bool grantCardsAndPoints = true,
   }) async {
     countCompletedToday++;
+    todaySessionSources = [
+      ...todaySessionSources,
+      PomodoroModel.sourceLocal,
+    ];
 
     // Timer-completed sessions credit the planned work length. Wall-clock
     // can be 0 on instant-finish / sub-minute runs and used to save "1 min".
@@ -1583,7 +1617,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     final recorded = await PomodoroSessionService().recordCompletedSession(
       minutesSpent: minutesSpent,
-      dayPomodoroNumber: countCompletedToday + 1,
+      dayPomodoroNumber: countCompletedToday,
       sessionStartTime: sessionStartTime,
       project: selectedProject,
       audioPath: audioPath,
@@ -1800,12 +1834,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _onSyncRevision() async {
-    try {
-      final count = await getTodayCompletedSessions();
-      if (!mounted) return;
-      if (countCompletedToday == count) return;
-      setState(() => countCompletedToday = count);
-    } catch (_) {}
+    await _reloadTodaySquares();
   }
 
   void _safeInitialize() async {
@@ -1822,15 +1851,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       await _loadUserProgress();
       await _backgroundMusicService.initialize();
       await _timerController.initialize();
-      final count = await getTodayCompletedSessions();
+      final sources = await getTodaySessionSources();
       if (mounted) {
-        setState(() => countCompletedToday = count);
+        setState(() {
+          todaySessionSources = sources;
+          countCompletedToday = sources.length;
+        });
       }
     } catch (e) {
       print('Initialization error: $e');
       // Continue with defaults even if initialization fails
       if (mounted) {
         setState(() {
+          todaySessionSources = const [];
           countCompletedToday = 0;
         });
       }
@@ -2217,6 +2250,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   _buildTimerOverlayText(),
                                   const SizedBox(height: AppUiSizes.sm),
                                   SessionSquaresWidget(
+                                    sources: todaySessionSources,
                                     completedSessions: countCompletedToday,
                                   ),
                                 ],
@@ -2318,6 +2352,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   _buildTimerOverlayText(),
                                   const SizedBox(height: AppUiSizes.sm),
                                   SessionSquaresWidget(
+                                    sources: todaySessionSources,
                                     completedSessions: countCompletedToday,
                                   ),
                                 ],

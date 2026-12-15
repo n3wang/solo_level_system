@@ -44,7 +44,13 @@ class PomodoroSessionService {
     String? audioPath,
     String? imagePath,
     bool grantCardsAndPoints = true,
+    String source = PomodoroModel.sourceLocal,
+    String? clientId,
+    String journalSource = 'focus',
   }) async {
+    final id = (clientId != null && clientId.isNotEmpty)
+        ? clientId
+        : const Uuid().v4();
     final session = PomodoroModel(
       startTime: sessionStartTime ?? DateTime.now(),
       audioPath: audioPath,
@@ -54,7 +60,8 @@ class PomodoroSessionService {
       durationMinutes: minutesSpent,
       project_id: project?.id,
       project_name: project?.name,
-      clientId: const Uuid().v4(),
+      clientId: id,
+      source: source,
     );
     final box = Hive.box<PomodoroModel>('pomodoros');
     await box.put(session.clientId!, session);
@@ -70,7 +77,7 @@ class PomodoroSessionService {
     await JournalService.addSessionCompleted(
       minutes: minutesSpent,
       projectName: project?.name,
-      source: 'focus',
+      source: journalSource,
       accentColorHex: project?.color,
     );
 

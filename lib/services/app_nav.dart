@@ -9,8 +9,11 @@ class AppNav {
   static const int workoutTab = 2;
   static const int settingsTab = 3;
 
-  /// Settings → Account (Appearance…Audio Quality, then Account).
-  static const int settingsAccountTab = 6;
+  /// Settings → Integrations (Appearance…Audio Quality, then Integrations).
+  static const int settingsIntegrationsTab = 6;
+
+  /// Deprecated alias — prefer [settingsIntegrationsTab].
+  static const int settingsAccountTab = settingsIntegrationsTab;
 
   /// Main bottom/rail tab. Listeners clear after handling.
   static final ValueNotifier<int?> requestedMainTab = ValueNotifier<int?>(null);
@@ -19,10 +22,13 @@ class AppNav {
   static final ValueNotifier<int?> requestedSettingsTab =
       ValueNotifier<int?>(null);
 
-  static void openSettingsAccount() {
+  static void openSettingsIntegrations() {
     requestedSettingsTab.value = null;
-    requestedSettingsTab.value = settingsAccountTab;
+    requestedSettingsTab.value = settingsIntegrationsTab;
     requestedMainTab.value = null;
     requestedMainTab.value = settingsTab;
   }
+
+  /// Deprecated alias — prefer [openSettingsIntegrations].
+  static void openSettingsAccount() => openSettingsIntegrations();
 }

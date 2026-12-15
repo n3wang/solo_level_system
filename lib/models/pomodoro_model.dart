@@ -35,6 +35,10 @@ class PomodoroModel extends HiveObject {
   @HiveField(8)
   String? clientId;
 
+  /// Where the session came from: `local` (timer) or `focusmate`.
+  @HiveField(9)
+  String? source;
+
   PomodoroModel({
     required this.startTime,
     this.audioPath,
@@ -45,7 +49,13 @@ class PomodoroModel extends HiveObject {
     this.project_name,
     this.durationMinutes,
     this.clientId,
+    this.source,
   });
+
+  static const String sourceLocal = 'local';
+  static const String sourceFocusmate = 'focusmate';
+
+  bool get isFocusmate => source == sourceFocusmate;
 
   /// Resolved focus minutes: [durationMinutes], then legacy [duration], else 25.
   int get minutesSpent {

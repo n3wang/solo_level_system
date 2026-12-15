@@ -291,6 +291,7 @@ class SoloSnapshotCodec {
       'project_id': p.project_id,
       'project_name': p.project_name,
       'durationMinutes': p.durationMinutes ?? p.minutesSpent,
+      'source': p.source,
       'updatedAt': p.startTime.toUtc().toIso8601String(),
     };
   }
@@ -308,6 +309,7 @@ class SoloSnapshotCodec {
       durationMinutes:
           map['durationMinutes'] == null ? null : asInt(map['durationMinutes']),
       clientId: asString(map['clientId']),
+      source: asString(map['source']),
     );
   }
 

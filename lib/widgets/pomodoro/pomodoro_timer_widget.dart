@@ -10,6 +10,7 @@ class PomodoroTimerWidget extends StatelessWidget {
   final bool onBreak;
   final bool canSubmitLog;
   final int countCompletedToday;
+  final List<String> todaySessionSources;
   final VoidCallback? onTap;
   final Function(DragEndDetails)? onVerticalDragEnd;
   final BackgroundMusicService backgroundMusicService;
@@ -21,6 +22,7 @@ class PomodoroTimerWidget extends StatelessWidget {
     required this.onBreak,
     required this.canSubmitLog,
     required this.countCompletedToday,
+    this.todaySessionSources = const [],
     required this.backgroundMusicService,
     this.onTap,
     this.onVerticalDragEnd,
@@ -146,7 +148,10 @@ class PomodoroTimerWidget extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: PomodoroConstants.elementSpacing),
-                    SessionSquaresWidget(completedSessions: countCompletedToday),
+                    SessionSquaresWidget(
+                      sources: todaySessionSources,
+                      completedSessions: countCompletedToday,
+                    ),
                   ],
                 ),
               ),

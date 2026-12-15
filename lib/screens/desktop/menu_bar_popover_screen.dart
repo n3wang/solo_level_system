@@ -53,6 +53,7 @@ class _MenuBarPopoverScreenState extends State<MenuBarPopoverScreen> {
 
   _PopoverTab _tab = _PopoverTab.timer;
   int _countCompletedToday = 0;
+  List<String> _todaySessionSources = const [];
   List<ProjectModel> _projects = [];
   ProjectModel? _selectedProject;
   UserProgressModel? _userProgress;
@@ -112,9 +113,12 @@ class _MenuBarPopoverScreenState extends State<MenuBarPopoverScreen> {
 
   Future<void> _loadTodayCount() async {
     try {
-      final count = await getTodayCompletedSessions();
+      final sources = await getTodaySessionSources();
       if (!mounted) return;
-      setState(() => _countCompletedToday = count);
+      setState(() {
+        _todaySessionSources = sources;
+        _countCompletedToday = sources.length;
+      });
     } catch (_) {}
   }
 
@@ -159,6 +163,10 @@ class _MenuBarPopoverScreenState extends State<MenuBarPopoverScreen> {
           ? _timerController.workMinutes
           : 1;
       final nextCount = _countCompletedToday + 1;
+      final nextSources = [
+        ..._todaySessionSources,
+        PomodoroModel.sourceLocal,
+      ];
 
       final persistFuture = PomodoroSessionService()
           .recordCompletedSession(
@@ -170,7 +178,10 @@ class _MenuBarPopoverScreenState extends State<MenuBarPopoverScreen> {
           )
           .then((_) {
             if (!mounted) return;
-            setState(() => _countCompletedToday = nextCount);
+            setState(() {
+              _todaySessionSources = nextSources;
+              _countCompletedToday = nextCount;
+            });
             unawaited(_loadProjects());
           });
 
@@ -570,6 +581,7 @@ class _MenuBarPopoverScreenState extends State<MenuBarPopoverScreen> {
                   isRunning: _isRunning,
                   onBreak: _onBreak,
                   completedSessions: _countCompletedToday,
+                  sessionSources: _todaySessionSources,
                   albumImagePath:
                       _backgroundMusicService.currentTrack?.albumImagePath,
                   onToggle: _startPause,

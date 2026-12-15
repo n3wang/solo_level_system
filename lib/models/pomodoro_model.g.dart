@@ -26,13 +26,14 @@ class PomodoroModelAdapter extends TypeAdapter<PomodoroModel> {
       project_name: fields[6] as String?,
       durationMinutes: fields[7] as int?,
       clientId: fields[8] as String?,
+      source: fields[9] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, PomodoroModel obj) {
     writer
-      ..writeByte(9)
+      ..writeByte(10)
       ..writeByte(0)
       ..write(obj.startTime)
       ..writeByte(1)
@@ -50,7 +51,9 @@ class PomodoroModelAdapter extends TypeAdapter<PomodoroModel> {
       ..writeByte(7)
       ..write(obj.durationMinutes)
       ..writeByte(8)
-      ..write(obj.clientId);
+      ..write(obj.clientId)
+      ..writeByte(9)
+      ..write(obj.source);
   }
 
   @override

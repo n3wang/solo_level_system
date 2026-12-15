@@ -180,7 +180,7 @@ class _SignedOutFriends extends StatelessWidget {
             const SizedBox(height: 12),
             FilledButton(
               onPressed: onSignIn,
-              child: const Text('Account'),
+              child: const Text('Integrations'),
             ),
           ],
         ),

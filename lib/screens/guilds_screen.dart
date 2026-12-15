@@ -47,7 +47,7 @@ class _GuildsScreenState extends State<GuildsScreen> {
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'Sign in from Settings → Account to create or join a guild',
+                'Sign in from Settings → Integrations to create or join a guild',
                 textAlign: TextAlign.center,
               ),
             ),

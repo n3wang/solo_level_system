@@ -1,33 +1,66 @@
 import 'package:flutter/material.dart';
-import '../../constants/pomodoro_constants.dart';
+import 'package:solo_level_system/constants/pomodoro_constants.dart';
+import 'package:solo_level_system/models/pomodoro_model.dart';
 
-/// Widget for displaying completed session squares
+/// Completed-session chips under the timer.
+///
+/// Local focus sessions stay green; Focusmate imports use blue.
 class SessionSquaresWidget extends StatelessWidget {
-  final int completedSessions;
+  /// Preferred: one entry per completed session today (`local` / `focusmate`).
+  final List<String> sources;
 
-  const SessionSquaresWidget({super.key, required this.completedSessions});
+  /// Fallback when callers only know a count (all drawn as local/green).
+  final int? completedSessions;
+
+  const SessionSquaresWidget({
+    super.key,
+    this.sources = const [],
+    this.completedSessions,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final list = sources.isNotEmpty
+        ? sources
+        : List<String>.filled(
+            completedSessions ?? 0,
+            PomodoroModel.sourceLocal,
+          );
+    if (list.isEmpty) return const SizedBox.shrink();
+
     return Wrap(
       alignment: WrapAlignment.center,
       spacing: PomodoroConstants.sessionSquareSpacing,
       runSpacing: PomodoroConstants.sessionSquareSpacing,
-      children: List.generate(
-        completedSessions,
-        (index) => Container(
-          width: PomodoroConstants.sessionSquareSize,
-          height: PomodoroConstants.sessionSquareSize,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(
-              PomodoroConstants.sessionSquareBorderRadius,
-            ),
-            border: Border.all(
-              color: Colors.green,
-              width: PomodoroConstants.sessionSquareBorderWidth,
-            ),
-          ),
+      children: [
+        for (final source in list) _Square(isFocusmate: source == PomodoroModel.sourceFocusmate),
+      ],
+    );
+  }
+}
+
+class _Square extends StatelessWidget {
+  final bool isFocusmate;
+
+  const _Square({required this.isFocusmate});
+
+  @override
+  Widget build(BuildContext context) {
+    final border = isFocusmate ? const Color(0xFF1E88E5) : Colors.green;
+    final fill = isFocusmate
+        ? const Color(0xFF1E88E5).withValues(alpha: 0.18)
+        : Colors.white;
+    return Container(
+      width: PomodoroConstants.sessionSquareSize,
+      height: PomodoroConstants.sessionSquareSize,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(
+          PomodoroConstants.sessionSquareBorderRadius,
+        ),
+        border: Border.all(
+          color: border,
+          width: PomodoroConstants.sessionSquareBorderWidth,
         ),
       ),
     );

@@ -13,6 +13,7 @@ class CompactTimerDisplay extends StatelessWidget {
   final bool isRunning;
   final bool onBreak;
   final int completedSessions;
+  final List<String> sessionSources;
   final String? albumImagePath;
   final VoidCallback onToggle;
   final VoidCallback onReset;
@@ -23,6 +24,7 @@ class CompactTimerDisplay extends StatelessWidget {
     required this.isRunning,
     required this.onBreak,
     required this.completedSessions,
+    this.sessionSources = const [],
     this.albumImagePath,
     required this.onToggle,
     required this.onReset,
@@ -158,6 +160,7 @@ class CompactTimerDisplay extends StatelessWidget {
                             height: PomodoroConstants.elementSpacing,
                           ),
                           SessionSquaresWidget(
+                            sources: sessionSources,
                             completedSessions: completedSessions,
                           ),
                         ],

@@ -48,7 +48,7 @@ class FriendShareColumn {
   ];
 }
 
-/// Settings › Account: what I share with each friend, in one table.
+/// Settings › Integrations: what I share with each friend, in one table.
 /// Rows are friends, columns are [FriendShareColumn.all]; each header has an
 /// "everyone" checkbox. Changes save immediately and roll back on failure.
 class FriendSharingTable extends StatefulWidget {

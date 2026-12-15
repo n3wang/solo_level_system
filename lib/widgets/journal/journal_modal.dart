@@ -268,7 +268,7 @@ class _JournalModalState extends State<JournalModal> {
 
   Future<void> _setFriendsVisible(bool enabled) async {
     if (enabled && !AccountSession.instance.loggedIn.value) {
-      // Close journal, then jump to Settings → Account for sign-in.
+      // Close journal, then jump to Settings → Integrations for sign-in.
       if (mounted) {
         Navigator.of(context).pop(
           JournalModalResult(resumeBreak: widget.awaitingBreakResume),
