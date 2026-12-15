@@ -8,7 +8,7 @@ import 'package:solo_level_system/services/friend_service.dart';
 import 'package:solo_level_system/services/journal_share_service.dart';
 import 'package:solo_level_system/widgets/friends/friend_connect_panel.dart';
 
-/// Friends hub: invite QR / link, add friend, and the friends list.
+/// Friends hub: friend code, QR, add friend, and the friends list.
 class FriendsScreen extends StatefulWidget {
   const FriendsScreen({
     super.key,

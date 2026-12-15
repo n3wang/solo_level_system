@@ -11,7 +11,7 @@ import '../common/app_snack.dart';
 
 bool get canScanFriendQr => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
-/// Compact invite + add UI: my QR, copyable link, paste field, optional scan.
+/// Compact friend-code UI: my QR, copyable code, paste field, optional scan.
 class FriendConnectPanel extends StatefulWidget {
   const FriendConnectPanel({
     super.key,
@@ -32,7 +32,6 @@ class FriendConnectPanel extends StatefulWidget {
 
 class _FriendConnectPanelState extends State<FriendConnectPanel> {
   final _pasteController = TextEditingController();
-  final _linkController = TextEditingController();
   FriendInvite? _invite;
   bool _loadingInvite = true;
   bool _adding = false;
@@ -48,7 +47,6 @@ class _FriendConnectPanelState extends State<FriendConnectPanel> {
   @override
   void dispose() {
     _pasteController.dispose();
-    _linkController.dispose();
     super.dispose();
   }
 
@@ -56,17 +54,16 @@ class _FriendConnectPanelState extends State<FriendConnectPanel> {
     setState(() => _loadingInvite = true);
     final invite = await _service.fetchInvite();
     if (!mounted) return;
-    _linkController.text = invite?.link ?? '';
     setState(() {
       _invite = invite;
       _loadingInvite = false;
     });
   }
 
-  Future<void> _copyLink() async {
-    final link = _invite?.link;
-    if (link == null || link.isEmpty) return;
-    await Clipboard.setData(ClipboardData(text: link));
+  Future<void> _copyCode() async {
+    final code = _invite?.code;
+    if (code == null || code.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: code));
     if (!mounted) return;
     showAppSnack(context, text: 'Copied');
   }
@@ -74,7 +71,7 @@ class _FriendConnectPanelState extends State<FriendConnectPanel> {
   Future<void> _addFrom(String raw) async {
     final value = raw.trim();
     if (value.isEmpty) {
-      showAppSnack(context, text: 'Paste a link');
+      showAppSnack(context, text: 'Enter a friend code');
       return;
     }
     if (_adding) return;
@@ -122,7 +119,7 @@ class _FriendConnectPanelState extends State<FriendConnectPanel> {
           )
         else if (invite == null)
           Text(
-            'Invite unavailable',
+            'User code is not loaded yet',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium,
           )
@@ -135,26 +132,30 @@ class _FriendConnectPanelState extends State<FriendConnectPanel> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: QrImageView(
-                data: invite.link,
+                data: invite.code,
                 size: qrSize,
                 backgroundColor: Colors.white,
               ),
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            readOnly: true,
-            controller: _linkController,
-            decoration: InputDecoration(
-              isDense: true,
-              labelText: 'Link',
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'User code: ${invite.code}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+              IconButton(
                 tooltip: 'Copy',
-                onPressed: _copyLink,
+                onPressed: _copyCode,
                 icon: const Icon(Icons.copy),
               ),
-            ),
+            ],
           ),
         ],
         const SizedBox(height: 16),
@@ -162,7 +163,7 @@ class _FriendConnectPanelState extends State<FriendConnectPanel> {
           controller: _pasteController,
           decoration: InputDecoration(
             isDense: true,
-            labelText: 'Friend link',
+            labelText: 'Friend code',
             border: const OutlineInputBorder(),
             suffixIcon: IconButton(
               tooltip: 'Add',

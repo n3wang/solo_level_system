@@ -54,7 +54,7 @@ class _FocusmateIntegrationTileState extends State<FocusmateIntegrationTile> {
       context,
       text: result.imported > 0
           ? 'Imported ${result.imported} Focusmate session'
-              '${result.imported == 1 ? '' : 's'}'
+                '${result.imported == 1 ? '' : 's'}'
           : 'Already up to date',
     );
   }
@@ -116,9 +116,9 @@ class _FocusmateIntegrationTileState extends State<FocusmateIntegrationTile> {
                 Row(
                   children: [
                     CircleAvatar(
-                      backgroundColor: const Color(0xFF1E88E5).withValues(
-                        alpha: 0.15,
-                      ),
+                      backgroundColor: const Color(
+                        0xFF1E88E5,
+                      ).withValues(alpha: 0.15),
                       child: const Icon(
                         Icons.people_outline,
                         color: Color(0xFF1E88E5),
@@ -129,10 +129,7 @@ class _FocusmateIntegrationTileState extends State<FocusmateIntegrationTile> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Focusmate',
-                            style: theme.textTheme.titleMedium,
-                          ),
+                          Text('Focusmate', style: theme.textTheme.titleMedium),
                           Text(
                             connected
                                 ? (name ?? 'Connected')
@@ -178,10 +175,7 @@ class _FocusmateIntegrationTileState extends State<FocusmateIntegrationTile> {
                 ] else ...[
                   const SizedBox(height: 12),
                   Text(
-                    'Create an API key in Focusmate → Settings, then paste it here. '
-                    'We import the last 30 days (blue squares on the timer), '
-                    'then sync quietly every 10 minutes. The link follows your '
-                    'Solo account, so other signed-in devices pick it up.',
+                    'Create an API key in Focusmate → Settings',
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
@@ -194,8 +188,7 @@ class _FocusmateIntegrationTileState extends State<FocusmateIntegrationTile> {
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
                         tooltip: _showKey ? 'Hide' : 'Show',
-                        onPressed: () =>
-                            setState(() => _showKey = !_showKey),
+                        onPressed: () => setState(() => _showKey = !_showKey),
                         icon: Icon(
                           _showKey
                               ? Icons.visibility_off_outlined
@@ -223,7 +216,8 @@ class _FocusmateIntegrationTileState extends State<FocusmateIntegrationTile> {
   String _formatWhen(DateTime at) {
     final local = at.toLocal();
     final now = DateTime.now();
-    final sameDay = local.year == now.year &&
+    final sameDay =
+        local.year == now.year &&
         local.month == now.month &&
         local.day == now.day;
     final hm =

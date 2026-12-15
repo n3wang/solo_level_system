@@ -5,7 +5,6 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-import '../config/app_environment.dart';
 import 'api_client.dart';
 import 'guild_service.dart' show decodeJsonList;
 
@@ -22,12 +21,28 @@ class FriendInvite {
   FriendInvite({required this.code});
 
   final String code;
-
-  String get link => '${AppEnvironment.apiBaseUrl}/f/$code';
 }
 
-/// Wraps `/api/friends/*` — a 1:1 friends graph (instant mutual add via an
-/// invite code/link/QR). Patterned on [GuildService]: adding/removing needs
+/// Bare friend code. A pasted invite URL keeps only its last path segment.
+String normalizeFriendCode(String raw) {
+  var value = raw.trim();
+  if (value.isEmpty) return value;
+  final uri = Uri.tryParse(value);
+  if (uri != null && uri.hasScheme && uri.pathSegments.isNotEmpty) {
+    value = uri.pathSegments.last;
+  } else {
+    final slash = value.lastIndexOf('/');
+    if (slash >= 0 && slash < value.length - 1) {
+      value = value.substring(slash + 1);
+    }
+  }
+  final query = value.indexOf('?');
+  if (query >= 0) value = value.substring(0, query);
+  return value.trim();
+}
+
+/// Wraps `/api/friends/*` — a 1:1 friends graph (instant mutual add via a
+/// friend code or QR). Patterned on [GuildService]: adding/removing needs
 /// connectivity, while the friend list and friend detail are cached in an
 /// untyped Hive box so the screens still render the last-known state offline.
 class FriendService {
@@ -85,12 +100,15 @@ class FriendService {
     return cached is String && cached.isNotEmpty ? FriendInvite(code: cached) : null;
   }
 
-  /// [codeOrLink] may be a bare code or a full invite link — the server
-  /// normalizes both.
+  /// [codeOrLink] may be a bare friend code or an older invite link.
   Future<FriendActionResult> join(String codeOrLink) async {
+    final code = normalizeFriendCode(codeOrLink);
+    if (code.isEmpty) {
+      return FriendActionResult(error: 'Enter a friend code.');
+    }
     try {
       final response = await _client.post('/api/friends/join', {
-        'code': codeOrLink,
+        'code': code,
       });
       return _resultFrom(response);
     } catch (_) {

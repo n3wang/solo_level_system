@@ -154,13 +154,13 @@ void main() {
     expect(valueOf(tester, cell(0, projects)), isFalse);
   });
 
-  testWidgets('no friends shows invite QR and link fields', (tester) async {
+  testWidgets('no friends shows friend code QR and code fields', (tester) async {
     await pump(tester, _FakeFriendService([]));
 
     expect(find.byType(Checkbox), findsNothing);
     expect(find.textContaining('No friends yet'), findsNothing);
-    expect(find.text('Link'), findsOneWidget);
-    expect(find.text('Friend link'), findsOneWidget);
+    expect(find.text('User code: ABCD12'), findsOneWidget);
+    expect(find.text('Friend code'), findsOneWidget);
     expect(find.byIcon(Icons.copy), findsOneWidget);
   });
 }
