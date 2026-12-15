@@ -53,6 +53,7 @@ class FocusmateService {
 
   Timer? _periodic;
   bool _started = false;
+  Completer<FocusmateSyncResult>? _inflight;
 
   Future<void> restore() async {
     final key = await apiKey();
@@ -128,102 +129,148 @@ class FocusmateService {
   /// [initialWindow]: last 30 days from now. Otherwise from last sync (or 30
   /// days if never synced), through now.
   Future<FocusmateSyncResult> syncNow({bool initialWindow = false}) async {
-    if (syncing.value) {
-      return const FocusmateSyncResult(error: 'Already syncing');
-    }
+    // Manual Sync / Connect should wait on an in-flight background pass
+    // instead of failing with "Already syncing".
+    final existing = _inflight;
+    if (existing != null) return existing.future;
+
     final key = await apiKey();
     if (key == null || key.isEmpty || !connected.value) {
       return const FocusmateSyncResult(error: 'Not connected');
     }
 
+    final completer = Completer<FocusmateSyncResult>();
+    _inflight = completer;
     syncing.value = true;
+    FocusmateSyncResult result;
     try {
-      final end = DateTime.now().toUtc();
-      DateTime start;
-      if (initialWindow || lastSyncAt.value == null) {
-        start = end.subtract(const Duration(days: _initialImportDays));
-      } else {
-        // Overlap a little so we don't miss sessions that completed around
-        // the previous watermark.
-        start = lastSyncAt.value!.toUtc().subtract(const Duration(hours: 2));
-        final floor = end.subtract(const Duration(days: _initialImportDays));
-        if (start.isBefore(floor)) start = floor;
-      }
-
-      final payload = await _getJson(
-        '/sessions?start=${Uri.encodeQueryComponent(start.toIso8601String())}'
-        '&end=${Uri.encodeQueryComponent(end.toIso8601String())}',
-        key: key,
-      );
-      final rawSessions = payload['sessions'];
-      final sessions = rawSessions is List ? rawSessions : const [];
-
-      var imported = 0;
-      var skipped = 0;
-      final box = Hive.box<PomodoroModel>('pomodoros');
-
-      for (final raw in sessions) {
-        if (raw is! Map) continue;
-        final map = raw.map((k, v) => MapEntry(k.toString(), v));
-        final sessionId = map['sessionId']?.toString();
-        if (sessionId == null || sessionId.isEmpty) continue;
-
-        final users = map['users'];
-        if (users is! List || users.isEmpty) continue;
-        final first = users.first;
-        if (first is! Map) continue;
-        final caller = first.map((k, v) => MapEntry(k.toString(), v));
-        if (caller['completed'] != true) {
-          skipped++;
-          continue;
-        }
-
-        final clientId = 'focusmate:$sessionId';
-        if (box.containsKey(clientId) ||
-            box.values.any((p) => p.clientId == clientId)) {
-          skipped++;
-          continue;
-        }
-
-        final startTime =
-            DateTime.tryParse(map['startTime']?.toString() ?? '')?.toLocal() ??
-            DateTime.now();
-        final durationMs = map['duration'] is num
-            ? (map['duration'] as num).toInt()
-            : int.tryParse('${map['duration']}') ?? 0;
-        var minutes = (durationMs / 60000).round();
-        if (minutes < 1) minutes = 25;
-
-        final dayNumber = _dayCount(box, startTime) + 1;
-        // Historical backfill: track + journal, no card dump. Recent sessions
-        // (ended in the last 3h) earn like a normal focus finish.
-        final recent = DateTime.now().difference(startTime) <=
-            const Duration(hours: 3);
-        await PomodoroSessionService().recordCompletedSession(
-          minutesSpent: minutes,
-          dayPomodoroNumber: dayNumber,
-          sessionStartTime: startTime,
-          source: PomodoroModel.sourceFocusmate,
-          clientId: clientId,
-          journalSource: 'focus',
-          grantCardsAndPoints: recent && !initialWindow,
-        );
-        imported++;
-      }
-
-      final now = DateTime.now().toUtc();
-      await _setFlag(_lastSyncKey, now.toIso8601String());
-      lastSyncAt.value = now;
-      // Refresh timer squares / today counts without waiting on cloud pull.
-      if (imported > 0) SoloSyncService.instance.revision.value++;
-      return FocusmateSyncResult(imported: imported, skipped: skipped);
+      result = await _syncBody(key: key, initialWindow: initialWindow);
     } catch (e) {
-      return FocusmateSyncResult(error: _friendlyError(e));
+      result = FocusmateSyncResult(error: _friendlyError(e));
     } finally {
       syncing.value = false;
+      _inflight = null;
     }
+    completer.complete(result);
+    return result;
   }
 
+  Future<FocusmateSyncResult> _syncBody({
+    required String key,
+    required bool initialWindow,
+  }) async {
+    final end = DateTime.now().toUtc();
+    DateTime start;
+    if (initialWindow || lastSyncAt.value == null) {
+      start = end.subtract(const Duration(days: _initialImportDays));
+    } else {
+      // Overlap a little so we don't miss sessions that completed around
+      // the previous watermark.
+      start = lastSyncAt.value!.toUtc().subtract(const Duration(hours: 2));
+      final floor = end.subtract(const Duration(days: _initialImportDays));
+      if (start.isBefore(floor)) start = floor;
+    }
+
+    final payload = await _getJson(
+      '/sessions?start=${Uri.encodeQueryComponent(start.toIso8601String())}'
+      '&end=${Uri.encodeQueryComponent(end.toIso8601String())}',
+      key: key,
+    );
+    final rawSessions = payload['sessions'];
+    final sessions = <Map<String, dynamic>>[];
+    if (rawSessions is List) {
+      for (final raw in rawSessions) {
+        if (raw is Map) {
+          sessions.add(raw.map((k, v) => MapEntry(k.toString(), v)));
+        }
+      }
+    }
+    // Oldest first so day ordinals stay stable if we ever tally progress.
+    sessions.sort((a, b) {
+      final aStart = DateTime.tryParse(a['startTime']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      final bStart = DateTime.tryParse(b['startTime']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      return aStart.compareTo(bStart);
+    });
+
+    var imported = 0;
+    var skipped = 0;
+    final box = Hive.box<PomodoroModel>('pomodoros');
+    final knownIds = <String>{
+      for (final p in box.values)
+        if (p.clientId != null && p.clientId!.isNotEmpty) p.clientId!,
+      ...box.keys.whereType<String>(),
+    };
+
+    for (final map in sessions) {
+      final sessionId = map['sessionId']?.toString();
+      if (sessionId == null || sessionId.isEmpty) continue;
+
+      final users = map['users'];
+      if (users is! List || users.isEmpty) {
+        skipped++;
+        continue;
+      }
+      final first = users.first;
+      if (first is! Map) {
+        skipped++;
+        continue;
+      }
+      final caller = first.map((k, v) => MapEntry(k.toString(), v));
+      if (caller['completed'] != true) {
+        skipped++;
+        continue;
+      }
+
+      final clientId = 'focusmate:$sessionId';
+      if (knownIds.contains(clientId)) {
+        skipped++;
+        continue;
+      }
+
+      final startTime =
+          DateTime.tryParse(map['startTime']?.toString() ?? '')?.toLocal() ??
+          DateTime.now();
+      final durationMs = map['duration'] is num
+          ? (map['duration'] as num).toInt()
+          : int.tryParse('${map['duration']}') ?? 0;
+      var minutes = (durationMs / 60000).round();
+      if (minutes < 1) minutes = 25;
+
+      final dayNumber = _dayCount(box, startTime) + 1;
+      // Historical backfill: pomodoro + journal only (no streak mutation —
+      // out-of-order history would reset the local streak). Recent sessions
+      // on incremental sync can earn like a normal focus finish.
+      final recent =
+          DateTime.now().difference(startTime) <= const Duration(hours: 3);
+      final earn = recent && !initialWindow;
+      await PomodoroSessionService().recordCompletedSession(
+        minutesSpent: minutes,
+        dayPomodoroNumber: dayNumber,
+        sessionStartTime: startTime,
+        source: PomodoroModel.sourceFocusmate,
+        clientId: clientId,
+        journalSource: 'focus',
+        grantCardsAndPoints: earn,
+        recordUserProgress: earn,
+        pushCloud: false,
+      );
+      knownIds.add(clientId);
+      imported++;
+    }
+
+    if (imported > 0) {
+      SoloSyncService.instance.schedulePush();
+      unawaited(SoloSyncService.instance.syncNow());
+      SoloSyncService.instance.revision.value++;
+    }
+
+    final now = DateTime.now().toUtc();
+    await _setFlag(_lastSyncKey, now.toIso8601String());
+    lastSyncAt.value = now;
+    return FocusmateSyncResult(imported: imported, skipped: skipped);
+  }
   int _dayCount(Box<PomodoroModel> box, DateTime day) {
     return box.values.where((session) {
       if (!DevData.keepVisible(projectId: session.project_id)) return false;

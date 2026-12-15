@@ -47,6 +47,11 @@ class PomodoroSessionService {
     String source = PomodoroModel.sourceLocal,
     String? clientId,
     String journalSource = 'focus',
+    /// When false (bulk Focusmate import), skip streak/progress mutation —
+    /// out-of-order historical dates would reset [UserProgressModel] streak.
+    bool recordUserProgress = true,
+    /// When false, skip the explicit cloud push (caller pushes once after a batch).
+    bool pushCloud = true,
   }) async {
     final id = (clientId != null && clientId.isNotEmpty)
         ? clientId
@@ -71,8 +76,10 @@ class PomodoroSessionService {
     // makes the intent explicit and matches the same belt-and-suspenders
     // pattern used elsewhere (e.g. settings save) — harmless either way,
     // since schedulePush() is debounced/idempotent and offline-silent.
-    SoloSyncService.instance.schedulePush();
-    unawaited(SoloSyncService.instance.syncNow());
+    if (pushCloud) {
+      SoloSyncService.instance.schedulePush();
+      unawaited(SoloSyncService.instance.syncNow());
+    }
 
     await JournalService.addSessionCompleted(
       minutes: minutesSpent,
@@ -83,35 +90,39 @@ class PomodoroSessionService {
 
     project?.addPomodoroSession(date: session.startTime);
 
-    final userProgress = await loadOrCreateUserProgress();
-    try {
-      await MotivationSeedService.ensureSeeded();
-    } catch (_) {
-      // Non-fatal: reward seeding is best-effort, session is already saved.
-    }
-
     SessionLoot? loot;
-    userProgress.recordSession(sessionDate: session.startTime);
-    if (grantCardsAndPoints) {
-      final settings = liveUserSettings();
-      final count =
-          settings.acquisitionMode == CardAcquisitionMode.sessionCompletion
-          ? settings.clampedSessionCardCount
-          : 1;
-      loot = SessionRewardService.grant(
-        minutes: minutesSpent,
-        kind: SessionKind.focus,
-        progress: userProgress,
-        cardCountOverride: count,
-      );
-      if (loot.cards.isNotEmpty) {
-        unawaited(
-          JournalService.addCardsEarned(
-            cardTitles: loot.cards.map((c) => c.title).toList(),
-            source: 'focus',
-            modeWire: settings.acquisitionMode.wire,
-          ),
+    if (recordUserProgress || grantCardsAndPoints) {
+      final userProgress = await loadOrCreateUserProgress();
+      try {
+        await MotivationSeedService.ensureSeeded();
+      } catch (_) {
+        // Non-fatal: reward seeding is best-effort, session is already saved.
+      }
+
+      if (recordUserProgress) {
+        userProgress.recordSession(sessionDate: session.startTime);
+      }
+      if (grantCardsAndPoints) {
+        final settings = liveUserSettings();
+        final count =
+            settings.acquisitionMode == CardAcquisitionMode.sessionCompletion
+            ? settings.clampedSessionCardCount
+            : 1;
+        loot = SessionRewardService.grant(
+          minutes: minutesSpent,
+          kind: SessionKind.focus,
+          progress: userProgress,
+          cardCountOverride: count,
         );
+        if (loot.cards.isNotEmpty) {
+          unawaited(
+            JournalService.addCardsEarned(
+              cardTitles: loot.cards.map((c) => c.title).toList(),
+              source: 'focus',
+              modeWire: settings.acquisitionMode.wire,
+            ),
+          );
+        }
       }
     }
 

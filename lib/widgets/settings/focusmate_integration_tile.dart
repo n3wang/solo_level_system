@@ -27,11 +27,12 @@ class _FocusmateIntegrationTileState extends State<FocusmateIntegrationTile> {
     final result = await FocusmateService.instance.connect(_keyController.text);
     if (!mounted) return;
     setState(() => _busy = false);
-    _keyController.clear();
     if (!result.ok) {
+      // Keep the pasted key so the user can fix a typo without re-copying.
       showAppSnack(context, text: result.error ?? 'Connect failed');
       return;
     }
+    _keyController.clear();
     showAppSnack(
       context,
       text: result.imported > 0
@@ -59,6 +60,27 @@ class _FocusmateIntegrationTileState extends State<FocusmateIntegrationTile> {
   }
 
   Future<void> _disconnect() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Disconnect Focusmate?'),
+        content: const Text(
+          'Imported sessions stay in your journal and timer history. '
+          'Only the API link is removed.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Disconnect'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
     await FocusmateService.instance.disconnect();
     if (!mounted) return;
@@ -157,7 +179,8 @@ class _FocusmateIntegrationTileState extends State<FocusmateIntegrationTile> {
                   const SizedBox(height: 12),
                   Text(
                     'Create an API key in Focusmate → Settings, then paste it here. '
-                    'We import the last 30 days, then keep syncing quietly.',
+                    'We import the last 30 days (blue squares on the timer), '
+                    'then sync quietly every 10 minutes.',
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),

@@ -706,7 +706,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   title: Text('Share a public profile'),
                   subtitle: Text(
                     !loggedIn
-                        ? 'Sign in above to get a shareable progress link'
+                        ? 'Sign in on the Integrations tab to get a shareable progress link'
                         : userSettings.publicProfileEnabled
                             ? 'Nothing shows here until you turn on sharing below'
                             : 'Off — nothing about your progress is public',
