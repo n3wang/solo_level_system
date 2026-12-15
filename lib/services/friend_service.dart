@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import 'api_client.dart';
-import 'guild_service.dart' show decodeJsonList;
 
 class FriendActionResult {
   FriendActionResult({this.data, this.error});
@@ -42,9 +41,9 @@ String normalizeFriendCode(String raw) {
 }
 
 /// Wraps `/api/friends/*` — a 1:1 friends graph (instant mutual add via a
-/// friend code or QR). Patterned on [GuildService]: adding/removing needs
-/// connectivity, while the friend list and friend detail are cached in an
-/// untyped Hive box so the screens still render the last-known state offline.
+/// friend code or QR). Adding/removing needs connectivity, while the friend
+/// list and friend detail are cached in an untyped Hive box so the screens
+/// still render the last-known state offline.
 class FriendService {
   FriendService({ApiClient? client}) : _client = client ?? ApiClient();
 

@@ -3,7 +3,7 @@ class AppEnvironment {
 
   /// Local vs deployed API. Flip this — no `--dart-define` needed.
   /// false = deployed apinet (https://apinet.l.l0l.in) for auth, sync,
-  /// profiles, guilds, friends, journal and share links.
+  /// profiles, friends, journal and share links.
   static const bool isDev = false;
 
   static const String prodApiBaseUrl = 'https://apinet.l.l0l.in';

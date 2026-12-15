@@ -145,6 +145,20 @@ class ApiClient {
   }
 }
 
+List<Map<String, dynamic>> decodeJsonList(String body) {
+  if (body.isEmpty) return const [];
+  try {
+    final decoded = jsonDecode(body);
+    if (decoded is List) {
+      return decoded
+          .whereType<Map>()
+          .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
+          .toList();
+    }
+  } catch (_) {}
+  return const [];
+}
+
 Map<String, dynamic> decodeJsonMap(String body) {
   if (body.isEmpty) return {};
   try {
