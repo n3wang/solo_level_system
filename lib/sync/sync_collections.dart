@@ -272,7 +272,9 @@ class PomodorosSync extends SyncCollection {
     for (final entry in records.entries) {
       final session = SoloSnapshotCodec.pomodoroFromMap(entry.value);
       session.clientId ??= entry.key;
-      await _box.put(session.clientId!, session);
+      final id = session.clientId!;
+      final toStore = session.isInBox ? session.copy(clientId: id) : session;
+      await _box.put(id, toStore);
     }
   }
 }

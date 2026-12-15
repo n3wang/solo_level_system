@@ -28,6 +28,8 @@ class JournalService {
   static const String parentSessionIdKey = 'parentSessionId';
   static const String sessionOrdinalKey = 'sessionOrdinal';
   static const String workoutSessionIdKey = 'workoutSessionId';
+  static const String focusmateSessionIdKey = 'focusmateSessionId';
+  static const String focusmateTitleKey = 'focusmateTitle';
   static const String inProgressKey = 'inProgress';
   static const String accentColorKey = 'accentColor';
 
@@ -180,6 +182,7 @@ class JournalService {
   }
 
   /// Display title: `[f2-25] ERPNext project` / `[w2] Lower Body Gym`
+  /// Focusmate: `[f2-50] Focusmate · 50 min · finish API docs`
   static String formatSessionTitle(JournalEntryModel session) {
     final ordinal = sessionOrdinalOf(session);
     final name = (session.projectName ?? '').trim().isNotEmpty
@@ -191,7 +194,21 @@ class JournalService {
     }
 
     final inProgress = session.metadata[inProgressKey] == true;
-    final minsPart = inProgress ? '…' : '${session.sessionMinutes ?? 0}';
+    final mins = session.sessionMinutes ?? 0;
+    final minsPart = inProgress ? '…' : '$mins';
+
+    if (focusmateSessionIdOf(session) != null) {
+      final fmTitle = (session.metadata[focusmateTitleKey] as String?)?.trim();
+      final durationLabel = inProgress ? '…' : '$mins min';
+      final bits = <String>[
+        '[f$ordinal-$minsPart] Focusmate',
+        durationLabel,
+        if (name.isNotEmpty && name != 'Focus session') name,
+        if (fmTitle != null && fmTitle.isNotEmpty) fmTitle,
+      ];
+      return bits.join(' · ');
+    }
+
     return '[f$ordinal-$minsPart] $name';
   }
 
@@ -277,6 +294,24 @@ class JournalService {
       if (workoutSessionIdOf(entry) == workoutSessionId) return entry;
     }
     return null;
+  }
+
+  static String? focusmateSessionIdOf(JournalEntryModel entry) {
+    final raw = entry.metadata[focusmateSessionIdKey];
+    if (raw is String && raw.isNotEmpty) return raw;
+    return null;
+  }
+
+  /// Journal session (or task) already written for this Focusmate session.
+  static JournalEntryModel? findByFocusmateSessionId(String sessionId) {
+    if (sessionId.isEmpty || !Hive.isBoxOpen(boxName)) return null;
+    JournalEntryModel? task;
+    for (final entry in Hive.box<JournalEntryModel>(boxName).values) {
+      if (focusmateSessionIdOf(entry) != sessionId) continue;
+      if (entry.isSession) return entry;
+      task ??= entry;
+    }
+    return task;
   }
 
   /// Creates (or returns) an in-progress workout journal session so notes can
@@ -383,6 +418,8 @@ class JournalService {
     String source = 'free',
     String? parentSessionId,
     bool asTask = false,
+    DateTime? createdAt,
+    String? focusmateSessionId,
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) {
@@ -391,12 +428,14 @@ class JournalService {
     final entry = JournalEntryModel(
       id: _newId(),
       type: 'text',
-      createdAt: DateTime.now(),
+      createdAt: createdAt ?? DateTime.now(),
       text: trimmed,
       source: source,
       metadata: {
         ..._metaWithParent(parentSessionId),
         if (asTask) taskKey: true,
+        if (focusmateSessionId != null && focusmateSessionId.isNotEmpty)
+          focusmateSessionIdKey: focusmateSessionId,
       },
     );
     await registerDailyQuote(day: entry.createdAt);
@@ -580,12 +619,15 @@ class JournalService {
     bool fullyCompleted = true,
     String? workoutSessionId,
     String? accentColorHex,
+    DateTime? createdAt,
+    String? focusmateSessionId,
+    String? focusmateTitle,
   }) async {
     final trimmedName = projectName?.trim();
-    final day = DateTime.now();
+    final at = createdAt ?? DateTime.now();
     final ordinal =
         entriesForDay(
-          day,
+          at,
         ).where((e) => e.isSession && e.source == source).length +
         1;
     final metadata = <String, dynamic>{
@@ -596,11 +638,15 @@ class JournalService {
         workoutSessionIdKey: workoutSessionId,
       if (accentColorHex != null && accentColorHex.isNotEmpty)
         accentColorKey: accentColorHex,
+      if (focusmateSessionId != null && focusmateSessionId.isNotEmpty)
+        focusmateSessionIdKey: focusmateSessionId,
+      if (focusmateTitle != null && focusmateTitle.trim().isNotEmpty)
+        focusmateTitleKey: focusmateTitle.trim(),
     };
     final entry = JournalEntryModel(
       id: _newId(),
       type: 'session',
-      createdAt: DateTime.now(),
+      createdAt: at,
       projectName: trimmedName,
       sessionMinutes: minutes,
       source: source,

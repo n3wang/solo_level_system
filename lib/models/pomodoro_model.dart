@@ -57,6 +57,22 @@ class PomodoroModel extends HiveObject {
 
   bool get isFocusmate => source == sourceFocusmate;
 
+  /// New HiveObject instance — required before storing under a different box key.
+  PomodoroModel copy({String? clientId}) {
+    return PomodoroModel(
+      startTime: startTime,
+      audioPath: audioPath,
+      imagePath: imagePath,
+      dayPomodoroNumber: dayPomodoroNumber,
+      duration: duration,
+      project_id: project_id,
+      project_name: project_name,
+      durationMinutes: durationMinutes,
+      clientId: clientId ?? this.clientId,
+      source: source,
+    );
+  }
+
   /// Resolved focus minutes: [durationMinutes], then legacy [duration], else 25.
   int get minutesSpent {
     final stored = durationMinutes;

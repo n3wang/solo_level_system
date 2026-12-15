@@ -374,8 +374,11 @@ class SoloSyncService with WidgetsBindingObserver {
       }
       seen.add(id);
       if (key != id) {
-        await box.put(id, session);
+        // HiveObject cannot live under two keys. Seeded sessions use auto
+        // keys like `0`; sync needs `pomo_…` / clientId.
+        final copy = session.copy(clientId: id);
         await box.delete(key);
+        await box.put(id, copy);
       } else if (assigned) {
         await session.save();
       }

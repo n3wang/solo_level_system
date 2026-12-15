@@ -6,9 +6,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:solo_level_system/models/pomodoro_model.dart';
+import 'package:solo_level_system/models/project_model.dart';
 import 'package:solo_level_system/services/pomodoro_session_service.dart';
 import 'package:solo_level_system/services/solo_sync_service.dart';
 import 'package:solo_level_system/utils/dev_data.dart';
+import 'package:solo_level_system/utils/journal_service.dart';
 
 /// Result of a Focusmate sync pass.
 class FocusmateSyncResult {
@@ -40,6 +42,7 @@ class FocusmateService {
   static const _nameKey = 'focusmate_display_name';
   static const _lastSyncKey = 'focusmate_last_sync_iso';
   static const _initialImportDays = 30;
+  static const _minutesPerSquare = 20;
   static const syncInterval = Duration(minutes: 10);
 
   static const _secure = FlutterSecureStorage(
@@ -223,8 +226,10 @@ class FocusmateService {
         continue;
       }
 
-      final clientId = 'focusmate:$sessionId';
-      if (knownIds.contains(clientId)) {
+      final pomosExist = _alreadyImported(knownIds, sessionId);
+      final existingJournal =
+          JournalService.findByFocusmateSessionId(sessionId);
+      if (pomosExist && existingJournal != null) {
         skipped++;
         continue;
       }
@@ -238,25 +243,61 @@ class FocusmateService {
       var minutes = (durationMs / 60000).round();
       if (minutes < 1) minutes = 25;
 
-      final dayNumber = _dayCount(box, startTime) + 1;
-      // Historical backfill: pomodoro + journal only (no streak mutation —
-      // out-of-order history would reset the local streak). Recent sessions
-      // on incremental sync can earn like a normal focus finish.
-      final recent =
-          DateTime.now().difference(startTime) <= const Duration(hours: 3);
-      final earn = recent && !initialWindow;
-      await PomodoroSessionService().recordCompletedSession(
-        minutesSpent: minutes,
-        dayPomodoroNumber: dayNumber,
-        sessionStartTime: startTime,
-        source: PomodoroModel.sourceFocusmate,
-        clientId: clientId,
-        journalSource: 'focus',
-        grantCardsAndPoints: earn,
-        recordUserProgress: earn,
-        pushCloud: false,
-      );
-      knownIds.add(clientId);
+      final title = _sessionTitle(map, caller);
+      final project = _projectFromTitle(title);
+
+      // One blue square per 20 minutes (60 min → 3). Leftover minutes
+      // stay on the last square so totals still match the FM duration.
+      if (!pomosExist) {
+        final squareCount = _squareCount(minutes);
+        final chunkMinutes = _chunkMinutes(minutes, squareCount);
+
+        final recent =
+            DateTime.now().difference(startTime) <= const Duration(hours: 3);
+        final earn = recent && !initialWindow;
+
+        for (var i = 0; i < squareCount; i++) {
+          final clientId = 'focusmate:$sessionId:$i';
+          final dayNumber = _dayCount(box, startTime) + 1;
+          await PomodoroSessionService().recordCompletedSession(
+            minutesSpent: chunkMinutes[i],
+            dayPomodoroNumber: dayNumber,
+            sessionStartTime:
+                startTime.add(Duration(minutes: i * _minutesPerSquare)),
+            project: project,
+            source: PomodoroModel.sourceFocusmate,
+            clientId: clientId,
+            journalSource: 'focus',
+            grantCardsAndPoints: earn && i == 0,
+            recordUserProgress: earn && i == 0,
+            pushCloud: false,
+            writeJournal: false,
+          );
+          knownIds.add(clientId);
+        }
+      }
+
+      if (existingJournal == null) {
+        final journalSession = await JournalService.addSessionCompleted(
+          minutes: minutes,
+          projectName: project?.name,
+          source: 'focus',
+          accentColorHex: project?.color,
+          createdAt: startTime,
+          focusmateSessionId: sessionId,
+          focusmateTitle: title,
+        );
+        if (title != null && title.isNotEmpty) {
+          await JournalService.addText(
+            text: '$title · $minutes min',
+            source: 'focus',
+            parentSessionId: journalSession.id,
+            asTask: true,
+            createdAt: startTime,
+            focusmateSessionId: sessionId,
+          );
+        }
+      }
       imported++;
     }
 
@@ -271,6 +312,68 @@ class FocusmateService {
     lastSyncAt.value = now;
     return FocusmateSyncResult(imported: imported, skipped: skipped);
   }
+  static bool _alreadyImported(Set<String> knownIds, String sessionId) {
+    final prefix = 'focusmate:$sessionId';
+    return knownIds.contains(prefix) ||
+        knownIds.any((id) => id == prefix || id.startsWith('$prefix:'));
+  }
+
+  /// Session intention / "task" — Focusmate has no separate tasks API.
+  static String? _sessionTitle(
+    Map<String, dynamic> session,
+    Map<String, dynamic> caller,
+  ) {
+    for (final raw in [
+      session['title'],
+      caller['sessionTitle'],
+    ]) {
+      final text = raw?.toString().trim();
+      if (text != null && text.isNotEmpty) return text;
+    }
+    return null;
+  }
+
+  /// Title contains a project name — brackets optional.
+  /// `ERPNext work 1`, `[ERPNext] work 1`, and `work ERPNext` all match.
+  static ProjectModel? _projectFromTitle(String? title) {
+    final raw = title?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    if (!Hive.isBoxOpen('projects')) return null;
+    final haystack = raw.toLowerCase();
+    ProjectModel? best;
+    for (final p in Hive.box<ProjectModel>('projects').values) {
+      final name = p.name.trim();
+      if (name.length < 2) continue;
+      final needle = name.toLowerCase();
+      if (!_titleMentionsProject(haystack, needle)) continue;
+      if (best == null || name.length > best.name.length) best = p;
+    }
+    return best;
+  }
+
+  static bool _titleMentionsProject(String titleLower, String projectLower) {
+    if (titleLower == projectLower) return true;
+    if (titleLower.contains(projectLower)) return true;
+    final escaped = RegExp.escape(projectLower);
+    return RegExp(
+      '(^|[^a-z0-9])$escaped([^a-z0-9]|\$)',
+      caseSensitive: false,
+    ).hasMatch(titleLower);
+  }
+
+  static int _squareCount(int minutes) {
+    final n = minutes ~/ _minutesPerSquare;
+    return n < 1 ? 1 : n;
+  }
+
+  static List<int> _chunkMinutes(int minutes, int squares) {
+    if (squares <= 1) return [minutes];
+    final chunks = List<int>.filled(squares, _minutesPerSquare);
+    chunks[squares - 1] = minutes - (_minutesPerSquare * (squares - 1));
+    if (chunks.last < 1) chunks[squares - 1] = _minutesPerSquare;
+    return chunks;
+  }
+
   int _dayCount(Box<PomodoroModel> box, DateTime day) {
     return box.values.where((session) {
       if (!DevData.keepVisible(projectId: session.project_id)) return false;

@@ -52,6 +52,8 @@ class PomodoroSessionService {
     bool recordUserProgress = true,
     /// When false, skip the explicit cloud push (caller pushes once after a batch).
     bool pushCloud = true,
+    /// When false, skip the journal session row (Focusmate 20-min chunks share one note).
+    bool writeJournal = true,
   }) async {
     final id = (clientId != null && clientId.isNotEmpty)
         ? clientId
@@ -81,12 +83,15 @@ class PomodoroSessionService {
       unawaited(SoloSyncService.instance.syncNow());
     }
 
-    await JournalService.addSessionCompleted(
-      minutes: minutesSpent,
-      projectName: project?.name,
-      source: journalSource,
-      accentColorHex: project?.color,
-    );
+    if (writeJournal) {
+      await JournalService.addSessionCompleted(
+        minutes: minutesSpent,
+        projectName: project?.name,
+        source: journalSource,
+        accentColorHex: project?.color,
+        createdAt: session.startTime,
+      );
+    }
 
     project?.addPomodoroSession(date: session.startTime);
 

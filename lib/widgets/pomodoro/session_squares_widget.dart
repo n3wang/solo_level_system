@@ -46,10 +46,9 @@ class _Square extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final border = isFocusmate ? const Color(0xFF1E88E5) : Colors.green;
-    final fill = isFocusmate
-        ? const Color(0xFF1E88E5).withValues(alpha: 0.18)
-        : Colors.white;
+    // Focusmate: light blue fill + matching border so the chip reads as solid.
+    final border = isFocusmate ? const Color(0xFF90CAF9) : Colors.green;
+    final fill = isFocusmate ? const Color(0xFFBBDEFB) : Colors.white;
     return Container(
       width: PomodoroConstants.sessionSquareSize,
       height: PomodoroConstants.sessionSquareSize,
