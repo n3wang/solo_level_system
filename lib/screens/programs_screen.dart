@@ -1,8 +1,12 @@
 // lib/screens/programs_screen.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:solo_level_system/models/timed_workout_model.dart';
 import 'package:solo_level_system/models/exercise_model.dart';
+import 'package:solo_level_system/models/run_session.dart';
+import 'package:solo_level_system/models/workout_session_model.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/widgets/workout_icon_widget.dart';
@@ -10,6 +14,7 @@ import 'package:solo_level_system/widgets/common/index.dart';
 import 'package:solo_level_system/screens/program_running_screen.dart';
 import 'package:solo_level_system/screens/manage_programs_screen.dart';
 import 'package:solo_level_system/screens/run_session_screen.dart';
+import 'package:solo_level_system/utils/run_session_store.dart';
 
 class ProgramsScreen extends StatefulWidget {
   const ProgramsScreen({super.key});
@@ -20,16 +25,36 @@ class ProgramsScreen extends StatefulWidget {
 
 class _ProgramsScreenState extends State<ProgramsScreen> {
   late PageController _pageController;
-  String? _selectedProgramId;
+  int _selectedPage = 0;
+  Timer? _runTick;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
+    _prepareRunCard();
+  }
+
+  Future<void> _prepareRunCard() async {
+    await RunSessionStore.instance.ensureOpen();
+    if (!Hive.isBoxOpen(RunSessionStore.sessionsHistoryBoxName)) {
+      await Hive.openBox<WorkoutSessionModel>(
+        RunSessionStore.sessionsHistoryBoxName,
+      );
+    }
+    if (!mounted) return;
+    setState(() {});
+    _runTick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (!Hive.isBoxOpen(RunSessionStore.sessionsBoxName)) return;
+      final session = RunSessionStore.instance.readActiveSync();
+      if (session != null && session.isOpen) setState(() {});
+    });
   }
 
   @override
   void dispose() {
+    _runTick?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -44,11 +69,9 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
     return programs;
   }
 
-  void _selectProgram(int index, List<TimedWorkoutModel> programs) {
-    if (index < 0 || index >= programs.length) return;
-    setState(() {
-      _selectedProgramId = programs[index].id;
-    });
+  void _selectPage(int index, int pageCount) {
+    if (index < 0 || index >= pageCount) return;
+    setState(() => _selectedPage = index);
     if (_pageController.hasClients) {
       _pageController.animateToPage(
         index,
@@ -67,58 +90,33 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
         ).listenable(),
         builder: (context, Box<TimedWorkoutModel> box, _) {
           final subscribed = _subscribedPrograms(box);
-
-          if (subscribed.isEmpty) {
-            return Column(
-              children: [
-                const RunProgramBar(),
-                Expanded(
-                  child: EmptyState(
-                    icon: Icons.fitness_center,
-                    title: 'No Subscribed Programs',
-                    subtitle: 'Open Manage to subscribe or create a program',
-                    action: PrimaryActionButton(
-                      text: 'Manage',
-                      icon: Icons.tune,
-                      onPressed: _openManage,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }
-
-          // Keep selection valid
-          final selectedIndex = subscribed.indexWhere(
-            (p) => p.id == _selectedProgramId,
-          );
-          final safeIndex = selectedIndex >= 0 ? selectedIndex : 0;
-          if (_selectedProgramId != subscribed[safeIndex].id) {
+          // Chip 1 is always Run. Subscribed programs follow, so 7 Minutes is 2
+          // when it is the first subscribed program.
+          final pageCount = subscribed.length + 1;
+          final safeIndex = _selectedPage.clamp(0, pageCount - 1);
+          if (safeIndex != _selectedPage) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
-              setState(() {
-                _selectedProgramId = subscribed[safeIndex].id;
-              });
+              setState(() => _selectedPage = safeIndex);
             });
           }
 
           return Column(
             children: [
-              const RunProgramBar(),
-              _buildSubscriptionChips(subscribed, safeIndex),
+              _buildSubscriptionChips(pageCount, safeIndex),
               Expanded(
                 child: PageView.builder(
                   controller: _pageController,
                   onPageChanged: (index) {
-                    setState(() {
-                      _selectedProgramId = subscribed[index].id;
-                    });
+                    setState(() => _selectedPage = index);
                   },
-                  itemCount: subscribed.length,
+                  itemCount: pageCount,
                   itemBuilder: (context, index) {
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: _buildProgramCard(subscribed[index]),
+                      child: index == 0
+                          ? _buildRunCard()
+                          : _buildProgramCard(subscribed[index - 1]),
                     );
                   },
                 ),
@@ -146,10 +144,7 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
   }
 
   /// Mini cards styled like Sets filters (1, 2, 3…).
-  Widget _buildSubscriptionChips(
-    List<TimedWorkoutModel> programs,
-    int selectedIndex,
-  ) {
+  Widget _buildSubscriptionChips(int pageCount, int selectedIndex) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
@@ -164,18 +159,129 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            for (var i = 0; i < programs.length; i++) ...[
+            for (var i = 0; i < pageCount; i++) ...[
               if (i > 0) const SizedBox(width: 8),
               _ProgramIndexChip(
                 label: '${i + 1}',
                 isSelected: i == selectedIndex,
-                onTap: () => _selectProgram(i, programs),
+                onTap: () => _selectPage(i, pageCount),
               ),
             ],
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildRunCard() {
+    final performed = _completedRunCount();
+    final session = Hive.isBoxOpen(RunSessionStore.sessionsBoxName)
+        ? RunSessionStore.instance.readActiveSync()
+        : null;
+    final open = session != null && session.isOpen;
+    final durationLabel = open
+        ? RunSession.formatClock(session.elapsedAt(DateTime.now()))
+        : 'Open';
+    final durationPrefix = session?.status == 'paused' ? 'Paused' : 'Duration';
+
+    return GestureDetector(
+      onTap: _openRun,
+      behavior: HitTestBehavior.opaque,
+      child: Card(
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: AppColorPalette.grey300),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  ...List.generate(5, (index) {
+                    final isCompleted = index < performed;
+                    return Container(
+                      width: 16,
+                      height: 6,
+                      margin: const EdgeInsets.only(right: 4),
+                      decoration: BoxDecoration(
+                        color: isCompleted
+                            ? AppColorPalette.color2
+                            : AppColorPalette.grey300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    );
+                  }),
+                  const Spacer(),
+                  const SizedBox(width: 28, height: 28),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Run',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    Icon(Icons.timer, size: 12, color: AppColorPalette.color2),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$durationPrefix: $durationLabel',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColorPalette.color2,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Icon(
+                      Icons.repeat,
+                      size: 12,
+                      color: AppColorPalette.color2,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Performed: $performed',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColorPalette.color2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              _buildExerciseImageGrid(
+                const [],
+                leadingIcon: Icons.directions_run,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  int _completedRunCount() {
+    if (!Hive.isBoxOpen(RunSessionStore.sessionsHistoryBoxName)) return 0;
+    final box = Hive.box<WorkoutSessionModel>(
+      RunSessionStore.sessionsHistoryBoxName,
+    );
+    return box.values
+        .where((session) => session.additionalData['kind'] == 'run')
+        .length;
+  }
+
+  Future<void> _openRun() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const RunSessionScreen()),
+    );
+    if (mounted) setState(() {});
   }
 
   Widget _buildProgramCard(TimedWorkoutModel program) {
@@ -298,7 +404,10 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
 
   /// Fixed 4×4 slots — no scrolling; empty cells when fewer than 16 images.
   /// Uses LayoutBuilder to scale images based on available width.
-  Widget _buildExerciseImageGrid(List<String?> exerciseImages) {
+  Widget _buildExerciseImageGrid(
+    List<String?> exerciseImages, {
+    IconData? leadingIcon,
+  }) {
     const cols = 4;
     const rows = 4;
     const spacing = 6.0;
@@ -328,6 +437,7 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
                             exerciseImages.length > row * cols + col
                                 ? exerciseImages[row * cols + col]
                                 : null,
+                            icon: row == 0 && col == 0 ? leadingIcon : null,
                           ),
                         ),
                       ],
@@ -342,16 +452,17 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
     );
   }
 
-  Widget _buildGridCell(String? imageUrl) {
+  Widget _buildGridCell(String? imageUrl, {IconData? icon}) {
+    final filled = imageUrl != null || icon != null;
     return Container(
       decoration: BoxDecoration(
         color: AppColorPalette.white,
         borderRadius: BorderRadius.circular(8),
-        border: imageUrl == null
-            ? Border.all(color: AppColorPalette.grey200)
-            : null,
+        border: filled ? null : Border.all(color: AppColorPalette.grey200),
       ),
-      child: imageUrl == null
+      child: icon != null
+          ? Icon(icon, color: AppColorPalette.color2, size: 28)
+          : imageUrl == null
           ? const SizedBox.expand()
           : ClipRRect(
               borderRadius: BorderRadius.circular(8),

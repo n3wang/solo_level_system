@@ -123,6 +123,7 @@ class PomodoroSessionService {
           unawaited(
             JournalService.addCardsEarned(
               cardTitles: loot.cards.map((c) => c.title).toList(),
+              cardIds: loot.cards.map((c) => c.id).toList(),
               source: 'focus',
               modeWire: settings.acquisitionMode.wire,
             ),

@@ -240,6 +240,7 @@ class _MenuBarPopoverScreenState extends State<MenuBarPopoverScreen> {
             unawaited(
               JournalService.addCardsEarned(
                 cardTitles: loot.cards.map((c) => c.title).toList(),
+                cardIds: loot.cards.map((c) => c.id).toList(),
                 source: 'focus',
                 modeWire: CardAcquisitionMode.sessionCompletion.wire,
               ),
@@ -348,6 +349,7 @@ class _MenuBarPopoverScreenState extends State<MenuBarPopoverScreen> {
         unawaited(
           JournalService.addCardsEarned(
             cardTitles: loot.cards.map((c) => c.title).toList(),
+            cardIds: loot.cards.map((c) => c.id).toList(),
             source: 'focus',
             modeWire: modeWireForLog,
             rogueChallenge: rogueChallengeForLog,

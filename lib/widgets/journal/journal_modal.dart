@@ -2085,6 +2085,35 @@ class _TextTile extends StatelessWidget {
           ],
         ],
       );
+    } else if (entry.metadata[JournalService.cardAcquisitionMetaKey] == true) {
+      final earned = JournalService.resolveEarnedCards(entry);
+      body = Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (earned.isNotEmpty) ...[
+            Flexible(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < earned.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 4),
+                      CollectibleCardMini(card: earned[i]),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: AppUiSizes.sm),
+          ],
+          Expanded(
+            child: Text(
+              entry.text ?? '',
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+            ),
+          ),
+        ],
+      );
     } else if (_isRoguePick) {
       final challengeLabel = challenge.isNotEmpty
           ? challenge

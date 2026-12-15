@@ -60,6 +60,8 @@ class FocusmateService {
   bool _started = false;
   bool _applyingAccount = false;
   Completer<FocusmateSyncResult>? _inflight;
+  final Map<String, String> _partnerNameCache = {};
+  static const _partnerNamesFlag = 'focusmate_user_names';
 
   Future<void> restore() async {
     await applyFromAccount();
@@ -311,6 +313,7 @@ class FocusmateService {
 
     var imported = 0;
     var skipped = 0;
+    var partnersUpdated = 0;
     final box = Hive.box<PomodoroModel>('pomodoros');
     final knownIds = <String>{
       for (final p in box.values)
@@ -341,6 +344,26 @@ class FocusmateService {
       final pomosExist = _alreadyImported(knownIds, sessionId);
       final existingJournal =
           JournalService.findByFocusmateSessionId(sessionId);
+      final partnerIds = _partnerUserIds(users);
+      ({List<String> names, bool complete})? partners;
+      Future<({List<String> names, bool complete})> ensurePartners() async {
+        return partners ??= await _resolvePartnerNames(key, partnerIds);
+      }
+
+      if (existingJournal != null &&
+          existingJournal.isSession &&
+          !JournalService.focusmatePartnersResolved(existingJournal)) {
+        final resolved = await ensurePartners();
+        if (resolved.complete || resolved.names.isNotEmpty) {
+          await JournalService.setFocusmatePartners(
+            existingJournal,
+            names: resolved.names,
+            ids: partnerIds,
+            resolved: resolved.complete,
+          );
+          partnersUpdated++;
+        }
+      }
       if (pomosExist && existingJournal != null) {
         skipped++;
         continue;
@@ -390,6 +413,7 @@ class FocusmateService {
       }
 
       if (existingJournal == null) {
+        final resolved = await ensurePartners();
         final journalSession = await JournalService.addSessionCompleted(
           minutes: minutes,
           projectName: project?.name,
@@ -398,6 +422,9 @@ class FocusmateService {
           createdAt: startTime,
           focusmateSessionId: sessionId,
           focusmateTitle: title,
+          focusmatePartnerNames: resolved.names,
+          focusmatePartnerIds: partnerIds,
+          focusmatePartnersResolved: resolved.complete,
         );
         if (title != null && title.isNotEmpty) {
           await JournalService.addText(
@@ -413,7 +440,7 @@ class FocusmateService {
       imported++;
     }
 
-    if (imported > 0) {
+    if (imported > 0 || partnersUpdated > 0) {
       SoloSyncService.instance.schedulePush();
       unawaited(SoloSyncService.instance.syncNow());
       SoloSyncService.instance.revision.value++;
@@ -428,6 +455,65 @@ class FocusmateService {
     final prefix = 'focusmate:$sessionId';
     return knownIds.contains(prefix) ||
         knownIds.any((id) => id == prefix || id.startsWith('$prefix:'));
+  }
+
+  /// Calling user is `users[0]`. Everyone after that is a colleague.
+  static List<String> _partnerUserIds(List<dynamic> users) {
+    final ids = <String>[];
+    for (var i = 1; i < users.length; i++) {
+      final raw = users[i];
+      if (raw is! Map) continue;
+      final id = raw['userId']?.toString().trim() ?? '';
+      if (id.isNotEmpty) ids.add(id);
+    }
+    return ids;
+  }
+
+  /// `GET /users/:userId` is the public name. Session payloads only have ids.
+  Future<({List<String> names, bool complete})> _resolvePartnerNames(
+    String key,
+    List<String> ids,
+  ) async {
+    if (ids.isEmpty) return (names: const <String>[], complete: true);
+    final stored = _loadPartnerNameCache();
+    final names = <String>[];
+    var complete = true;
+    var dirty = false;
+    for (final id in ids) {
+      final known = _partnerNameCache[id] ?? stored[id];
+      if (known != null) {
+        _partnerNameCache[id] = known;
+        if (known.isNotEmpty) names.add(known);
+        continue;
+      }
+      try {
+        final payload = await _getJson(
+          '/users/${Uri.encodeComponent(id)}',
+          key: key,
+        );
+        final user = payload['user'];
+        final name = user is Map ? (user['name']?.toString().trim() ?? '') : '';
+        _partnerNameCache[id] = name;
+        stored[id] = name;
+        dirty = true;
+        if (name.isNotEmpty) names.add(name);
+      } catch (_) {
+        complete = false;
+      }
+    }
+    if (dirty) await _setFlag(_partnerNamesFlag, stored);
+    return (names: names, complete: complete);
+  }
+
+  Map<String, String> _loadPartnerNameCache() {
+    if (!Hive.isBoxOpen(_flagsBox)) return {};
+    final raw = Hive.box(_flagsBox).get(_partnerNamesFlag);
+    if (raw is! Map) return {};
+    return {
+      for (final entry in raw.entries)
+        if (entry.key != null && entry.value is String)
+          entry.key.toString(): entry.value as String,
+    };
   }
 
   /// Session intention / "task" — Focusmate has no separate tasks API.

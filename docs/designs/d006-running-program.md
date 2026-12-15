@@ -2,7 +2,7 @@
 
 Status: **implemented** (time, steps, GPS distance, route, recovery) · Date: 2026-12-15
 
-A run lives on Workout → Programs. It is an open session: the user starts, then stops. It is not a countdown inside `workoutOrder`.
+A run lives on Workout → Programs as program 1. Subscribed timed programs follow it, so 7 Minutes Workout is program 2 when it is the first subscribed program. The run is an open session: the user starts, then stops. It is not a countdown inside `workoutOrder`. The run screen uses the same layout as a timed program: exit, a large mark, the name, a primary-color clock, interval bars, and tap to start or pause.
 
 ## Goal
 
@@ -86,6 +86,6 @@ A foreground service (Android) or background location (iOS) is a later upgrade. 
 | Heartbeat while a run is acknowledged | `lib/utils/run_session_keeper.dart` |
 | Monotonic clock and iOS step query | `lib/utils/run_platform.dart` |
 | GPS stream and Android step stream | `lib/utils/run_sensors.dart` |
-| Programs entry and run screen | `lib/screens/run_session_screen.dart` |
-| Programs tab | `lib/screens/programs_screen.dart` |
+| Run screen | `lib/screens/run_session_screen.dart` |
+| Programs tab, chip 1 | `lib/screens/programs_screen.dart` |
 | History duration for a run | `lib/screens/workout_history_screen.dart` |

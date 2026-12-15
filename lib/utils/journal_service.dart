@@ -32,6 +32,9 @@ class JournalService {
   static const String workoutSessionIdKey = 'workoutSessionId';
   static const String focusmateSessionIdKey = 'focusmateSessionId';
   static const String focusmateTitleKey = 'focusmateTitle';
+  static const String focusmatePartnerNamesKey = 'focusmatePartnerNames';
+  static const String focusmatePartnerIdsKey = 'focusmatePartnerIds';
+  static const String focusmatePartnersResolvedKey = 'focusmatePartnersResolved';
   static const String inProgressKey = 'inProgress';
   static const String accentColorKey = 'accentColor';
 
@@ -248,7 +251,7 @@ class JournalService {
   }
 
   /// Display title: `[f2-25] ERPNext project` / `[w2] Lower Body Gym`
-  /// Focusmate: `[f2-50] Focusmate · 50 min · finish API docs`
+  /// Focusmate: `[f2-50] Focusmate · 50 min · with Alex · finish API docs`
   static String formatSessionTitle(JournalEntryModel session) {
     final ordinal = sessionOrdinalOf(session);
     final name = (session.projectName ?? '').trim().isNotEmpty
@@ -265,10 +268,12 @@ class JournalService {
 
     if (focusmateSessionIdOf(session) != null) {
       final fmTitle = (session.metadata[focusmateTitleKey] as String?)?.trim();
+      final partners = focusmatePartnerNamesOf(session);
       final durationLabel = inProgress ? '…' : '$mins min';
       final bits = <String>[
         '[f$ordinal-$minsPart] Focusmate',
         durationLabel,
+        if (partners.isNotEmpty) 'with ${partners.join(', ')}',
         if (name.isNotEmpty && name != 'Focus session') name,
         if (fmTitle != null && fmTitle.isNotEmpty) fmTitle,
       ];
@@ -360,6 +365,31 @@ class JournalService {
       if (workoutSessionIdOf(entry) == workoutSessionId) return entry;
     }
     return null;
+  }
+
+  static List<String> focusmatePartnerNamesOf(JournalEntryModel entry) {
+    return _stringList(entry.metadata[focusmatePartnerNamesKey]);
+  }
+
+  static bool focusmatePartnersResolved(JournalEntryModel entry) =>
+      entry.metadata[focusmatePartnersResolvedKey] == true;
+
+  /// Writes colleague names onto an existing Focusmate journal session.
+  static Future<void> setFocusmatePartners(
+    JournalEntryModel entry, {
+    required List<String> names,
+    required List<String> ids,
+    required bool resolved,
+  }) async {
+    if (!entry.isSession) return;
+    entry.metadata = {
+      ...entry.metadata,
+      focusmatePartnerNamesKey: names,
+      focusmatePartnerIdsKey: ids,
+      focusmatePartnersResolvedKey: resolved,
+    };
+    entry.text = formatSessionTitle(entry);
+    await entry.save();
   }
 
   static String? focusmateSessionIdOf(JournalEntryModel entry) {
@@ -546,6 +576,7 @@ class JournalService {
   /// Logs collectible cards granted from a focus (or other) session.
   static Future<JournalEntryModel?> addCardsEarned({
     required List<String> cardTitles,
+    List<String> cardIds = const [],
     String source = 'focus',
     String? modeWire,
     String? rogueChallenge,
@@ -556,6 +587,10 @@ class JournalService {
         .where((t) => t.isNotEmpty)
         .toList(growable: false);
     if (titles.isEmpty) return null;
+    final ids = cardIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toList(growable: false);
 
     final label = titles.length == 1 ? 'Card earned' : 'Cards earned';
     final buffer = StringBuffer('$label: ${titles.join(', ')}');
@@ -578,6 +613,7 @@ class JournalService {
         if (challenge != null && challenge.isNotEmpty)
           rogueChallengeMetaKey: challenge,
         'cardTitles': titles,
+        if (ids.isNotEmpty) 'cardIds': ids,
       },
     );
     final box = await ensureBox();
@@ -619,6 +655,52 @@ class JournalService {
     final box = await ensureBox();
     await box.add(entry);
     return entry;
+  }
+
+  /// Cards for a "Card earned" journal line. Prefers `cardIds`, then titles.
+  static List<CatalogCard> resolveEarnedCards(JournalEntryModel entry) {
+    if (entry.metadata[cardAcquisitionMetaKey] != true) return const [];
+    try {
+      if (!Hive.isBoxOpen('motivationItems')) return const [];
+      final box = Hive.box<CardModel>('motivationItems');
+      final byId = {for (final card in box.values) card.id: card};
+      final used = <String>{};
+      final cards = <CatalogCard>[];
+
+      void take(CardModel? model) {
+        if (model == null || used.contains(model.id)) return;
+        used.add(model.id);
+        cards.add(CardRepository.fromCardModel(model));
+      }
+
+      for (final id in _stringList(entry.metadata['cardIds'])) {
+        take(byId[id]);
+      }
+      if (cards.isEmpty) {
+        final remaining = box.values.toList();
+        for (final title in _stringList(entry.metadata['cardTitles'])) {
+          CardModel? match;
+          for (final card in remaining) {
+            if (card.title == title && !used.contains(card.id)) {
+              match = card;
+              break;
+            }
+          }
+          take(match);
+        }
+      }
+      return cards;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static List<String> _stringList(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .map((value) => value.toString().trim())
+        .where((value) => value.isNotEmpty)
+        .toList(growable: false);
   }
 
   /// Resolves a catalog card from journal rogue-pick metadata (`cardId`).
@@ -688,6 +770,9 @@ class JournalService {
     DateTime? createdAt,
     String? focusmateSessionId,
     String? focusmateTitle,
+    List<String> focusmatePartnerNames = const [],
+    List<String> focusmatePartnerIds = const [],
+    bool focusmatePartnersResolved = false,
   }) async {
     final trimmedName = projectName?.trim();
     final at = createdAt ?? DateTime.now();
@@ -704,8 +789,12 @@ class JournalService {
         workoutSessionIdKey: workoutSessionId,
       if (accentColorHex != null && accentColorHex.isNotEmpty)
         accentColorKey: accentColorHex,
-      if (focusmateSessionId != null && focusmateSessionId.isNotEmpty)
+      if (focusmateSessionId != null && focusmateSessionId.isNotEmpty) ...{
         focusmateSessionIdKey: focusmateSessionId,
+        focusmatePartnerNamesKey: focusmatePartnerNames,
+        focusmatePartnerIdsKey: focusmatePartnerIds,
+        focusmatePartnersResolvedKey: focusmatePartnersResolved,
+      },
       if (focusmateTitle != null && focusmateTitle.trim().isNotEmpty)
         focusmateTitleKey: focusmateTitle.trim(),
     };

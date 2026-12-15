@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/models/run_session.dart';
 import 'package:solo_level_system/utils/chrono_atlas_map_config.dart';
@@ -13,79 +12,6 @@ import 'package:solo_level_system/utils/run_session_store.dart';
 import 'package:solo_level_system/widgets/common/button_components.dart';
 import 'package:syncfusion_flutter_maps/maps.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-
-/// Programs-tab entry. Shows a live elapsed time when a run is open.
-class RunProgramBar extends StatefulWidget {
-  const RunProgramBar({super.key});
-
-  @override
-  State<RunProgramBar> createState() => _RunProgramBarState();
-}
-
-class _RunProgramBarState extends State<RunProgramBar> {
-  Timer? _tick;
-  bool _ready = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _open();
-  }
-
-  Future<void> _open() async {
-    await RunSessionStore.instance.ensureOpen();
-    if (!mounted) return;
-    setState(() => _ready = true);
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _openRun() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const RunSessionScreen()),
-    );
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!_ready) {
-      return const SizedBox(height: 72);
-    }
-    return ValueListenableBuilder(
-      valueListenable: Hive.box(RunSessionStore.sessionsBoxName).listenable(),
-      builder: (context, Box box, _) {
-        final session = RunSessionStore.instance.readActiveSync();
-        final subtitle = session == null
-            ? 'Time is saved on this phone'
-            : session.status == 'paused'
-            ? 'Paused · ${RunSession.formatClock(session.elapsedAt(DateTime.now()))}'
-            : 'In progress · ${RunSession.formatClock(session.elapsedAt(DateTime.now()))}';
-        return Material(
-          color: Theme.of(context).colorScheme.surface,
-          child: ListTile(
-            leading: Icon(Icons.directions_run, color: AppColorPalette.color2),
-            title: const Text(
-              'Run',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            subtitle: Text(subtitle),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _openRun,
-          ),
-        );
-      },
-    );
-  }
-}
 
 class RunSessionScreen extends StatefulWidget {
   const RunSessionScreen({super.key});
@@ -323,64 +249,74 @@ class _RunSessionScreenState extends State<RunSessionScreen> {
     final session = _session;
     final finished = session != null && !session.isOpen;
     return Scaffold(
-      appBar: AppBar(title: Text(finished ? 'Run summary' : 'Run')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : finished
-          ? _Summary(session: session)
-          : session == null
-          ? _StartPane(busy: _busy, onStart: _start)
-          : _LivePane(
-              session: session,
-              busy: _busy,
-              onPause: _togglePause,
-              onStop: _stop,
-            ),
+      body: SafeArea(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : finished
+            ? _Summary(session: session)
+            : session == null
+            ? _ReadyPane(busy: _busy, onStart: _start)
+            : _LivePane(
+                session: session,
+                busy: _busy,
+                onPause: _togglePause,
+                onStop: _stop,
+              ),
+      ),
     );
   }
 }
 
 enum _Recovery { stillRunning, stopped, discard }
 
-class _StartPane extends StatelessWidget {
+class _ReadyPane extends StatelessWidget {
   final bool busy;
   final VoidCallback onStart;
 
-  const _StartPane({required this.busy, required this.onStart});
+  const _ReadyPane({required this.busy, required this.onStart});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Spacer(),
-          Icon(Icons.directions_run, size: 48, color: AppColorPalette.color2),
-          const SizedBox(height: 16),
-          Text(
-            'Time is stored on this phone as soon as you start, so it still counts if the app closes.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColorPalette.textSecondary,
-              fontSize: 16,
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TextButton.icon(
+                onPressed: busy ? null : () => Navigator.pop(context),
+                icon: const Icon(Icons.exit_to_app),
+                label: const Text('Exit'),
+              ),
+              const Text(
+                '0:00',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: GestureDetector(
+            onTap: busy ? null : onStart,
+            behavior: HitTestBehavior.opaque,
+            child: const _RunStage(
+              elapsed: '00:00',
+              hint: 'Tap to start',
+              filledBars: 0,
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Distance, steps, and the map show up when the phone can provide them.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColorPalette.textSecondary),
-          ),
-          const Spacer(),
-          PrimaryActionButton(
-            text: 'Start run',
-            icon: Icons.play_arrow,
-            isLoading: busy,
-            onPressed: busy ? null : onStart,
-          ),
-        ],
-      ),
+        ),
+        const _RunExtras(
+          caption:
+              'Time is kept on this phone if the app closes. Steps, distance, and the map appear when the phone can provide them.',
+          slots: [
+            _RunSlot(icon: Icons.timer, label: 'Time'),
+            _RunSlot(icon: Icons.directions_walk, label: 'Steps'),
+            _RunSlot(icon: Icons.straighten, label: 'Distance'),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -400,65 +336,261 @@ class _LivePane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final elapsed = RunSession.formatClock(session.elapsedAt(DateTime.now()));
+    final elapsedDuration = session.elapsedAt(DateTime.now());
+    final elapsed = RunSession.formatClock(elapsedDuration);
+    final paused = session.status == 'paused';
+    final seconds = elapsedDuration.inSeconds;
+    final filledBars = ((seconds % 60) ~/ 10).clamp(0, 5);
     final distance = session.distanceLabel;
     final steps = session.steps;
-    final detail = <String>[
-      if (distance != null) distance,
-      if (steps != null && steps > 0) '$steps steps',
-      if (distance == null && (steps == null || steps == 0)) 'Time only',
-    ].join(' · ');
-    final paused = session.status == 'paused';
 
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Spacer(),
-          Text(
-            paused ? 'Paused' : 'Running',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColorPalette.textSecondary),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            elapsed,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 64,
-              fontWeight: FontWeight.w600,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            detail,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 18,
-              color: AppColorPalette.textSecondary,
-            ),
-          ),
-          const Spacer(),
-          Row(
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: busy ? null : onPause,
-                  child: Text(paused ? 'Resume' : 'Pause'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: PrimaryActionButton(
-                  text: 'Stop',
-                  icon: Icons.stop,
-                  isLoading: busy,
-                  onPressed: busy ? null : onStop,
+              if (paused)
+                TextButton.icon(
+                  onPressed: busy ? null : () => Navigator.pop(context),
+                  icon: const Icon(Icons.exit_to_app),
+                  label: const Text('Exit'),
+                )
+              else
+                const SizedBox(width: 80),
+              Text(
+                _topClock(seconds),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ],
+          ),
+        ),
+        Expanded(
+          child: GestureDetector(
+            onTap: busy ? null : onPause,
+            behavior: HitTestBehavior.opaque,
+            child: _RunStage(
+              elapsed: elapsed,
+              hint: paused ? 'Tap to Resume' : 'Tap to Pause',
+              filledBars: filledBars,
+            ),
+          ),
+        ),
+        if (paused)
+          _RunExtras(
+            caption: 'Exit leaves this run paused. End run saves it.',
+            slots: [
+              _RunSlot(icon: Icons.timer, label: 'Time', value: elapsed),
+              _RunSlot(
+                icon: Icons.directions_walk,
+                label: 'Steps',
+                value: steps != null && steps > 0 ? '$steps' : '—',
+              ),
+              _RunSlot(
+                icon: Icons.straighten,
+                label: 'Distance',
+                value: distance ?? '—',
+              ),
+            ],
+            action: TextButton.icon(
+              onPressed: busy ? null : onStop,
+              icon: const Icon(Icons.stop),
+              label: const Text('End run'),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _topClock(int seconds) {
+    final minutes = seconds ~/ 60;
+    final secs = seconds % 60;
+    if (minutes > 0) {
+      return '$minutes:${secs.toString().padLeft(2, '0')}';
+    }
+    return '0:${secs.toString().padLeft(2, '0')}';
+  }
+}
+
+class _RunStage extends StatelessWidget {
+  final String elapsed;
+  final String hint;
+  final int filledBars;
+
+  const _RunStage({
+    required this.elapsed,
+    required this.hint,
+    required this.filledBars,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).primaryColor;
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Expanded(
+            flex: 3,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final size = constraints.maxWidth < constraints.maxHeight
+                    ? constraints.maxWidth
+                    : constraints.maxHeight;
+                return Center(
+                  child: Container(
+                    width: size,
+                    height: size,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: AppColorPalette.white,
+                    ),
+                    child: Icon(
+                      Icons.directions_run,
+                      size: size * 0.45,
+                      color: AppColorPalette.color2,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            'Run',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 24),
+          Text(
+            elapsed,
+            style: TextStyle(
+              fontSize: 48,
+              fontWeight: FontWeight.bold,
+              color: accent,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(6, (index) {
+              final filled = index < filledBars;
+              return Container(
+                width: 40,
+                height: 8,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  color: filled ? accent : AppColorPalette.grey300,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            hint,
+            style: TextStyle(
+              fontSize: 16,
+              color: AppColorPalette.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RunSlot {
+  final IconData icon;
+  final String label;
+  final String? value;
+
+  const _RunSlot({required this.icon, required this.label, this.value});
+}
+
+class _RunExtras extends StatelessWidget {
+  final String caption;
+  final List<_RunSlot> slots;
+  final Widget? action;
+
+  const _RunExtras({
+    required this.caption,
+    required this.slots,
+    this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (action != null)
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [action!]),
+          Text(
+            'This run',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final slot in slots)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      children: [
+                        AspectRatio(
+                          aspectRatio: 1,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              color: AppColorPalette.white,
+                              border: Border.all(color: AppColorPalette.grey300),
+                            ),
+                            child: Icon(
+                              slot.icon,
+                              color: AppColorPalette.color2,
+                              size: 28,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          slot.label,
+                          style: const TextStyle(fontSize: 10),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                        ),
+                        Text(
+                          slot.value ?? '',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: AppColorPalette.textSecondary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            caption,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColorPalette.textSecondary,
+            ),
           ),
         ],
       ),
@@ -478,16 +610,24 @@ class _Summary extends StatelessWidget {
     final segments = RunSession.segmentsOf(session.points);
     final interrupted = session.status == 'interrupted';
 
+    final accent = Theme.of(context).primaryColor;
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
+        const Text(
+          'Run',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 24),
         Text(
           elapsed,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 56,
-            fontWeight: FontWeight.w600,
-            fontFeatures: [FontFeature.tabularFigures()],
+          style: TextStyle(
+            fontSize: 48,
+            fontWeight: FontWeight.bold,
+            color: accent,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         const SizedBox(height: 8),

@@ -41,7 +41,6 @@ import 'services/focusmate_service.dart';
 import 'services/install_id_service.dart';
 import 'services/solo_sync_service.dart';
 import 'services/journal_share_service.dart';
-import 'package:sprite_sheets/sprite_sheets.dart';
 
 const String _noisyWebWindowAssertPath =
     'org-dartlang-sdk:///lib/_engine/engine/window.dart:99:12';
@@ -426,26 +425,8 @@ void main() async {
       print('⚠️ Error seeding content cards: $e');
     }
 
-    // Initialize spritesheets (cut-on-memory, single texture per sheet)
-    try {
-      await SpriteSheets.init(
-        sheets: [
-          SheetSource.asset(
-            'assets/images/icon/workout_icons_128px.png',
-            tileWidth: 128,
-            tileHeight: 128,
-            csv: 'assets/data/workout_icons.csv',
-          ),
-          // Motivation / board-game icons are now individual sliced PNGs under
-          // assets/images/icon/c64x64_sliced/ (see MotivationIconWidget), no
-          // longer a spritesheet.
-        ],
-        onMissing: MissingSpriteBehavior.transparent,
-      );
-      print('✓ Loaded spritesheets');
-    } catch (e) {
-      print('⚠️ Error loading spritesheets: $e');
-    }
+    // Workout icons load from assets/images/icon/workout_icons_sliced/.
+    // The combined sheet workout_icons_128px.png is not in the project.
 
     try {
       await DevData.loadFromSettings();
