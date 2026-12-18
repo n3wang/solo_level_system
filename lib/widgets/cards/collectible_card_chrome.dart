@@ -137,11 +137,16 @@ class CollectibleCardStatusIcons extends StatelessWidget {
   /// read on any image, without a background pill.
   final bool onImage;
 
+  /// When set, locked cards lead the row with their points cost (red when
+  /// [canAfford] is false). Null hides the cost.
+  final bool? canAfford;
+
   const CollectibleCardStatusIcons({
     super.key,
     required this.card,
     required this.revealed,
     this.onImage = false,
+    this.canAfford,
   });
 
   static const _imageShadows = [Shadow(color: Colors.black54, blurRadius: 4)];
@@ -153,6 +158,12 @@ class CollectibleCardStatusIcons extends StatelessWidget {
     Color tone(double alpha) =>
         onImage ? Colors.white : scheme.onSurface.withValues(alpha: alpha);
     final icons = <Widget>[
+      if (!card.isAcquired && canAfford != null)
+        CollectibleCardPointsLabel(
+          card: card,
+          canAfford: canAfford!,
+          overArt: onImage,
+        ),
       if (revealed)
         Icon(
           collectibleCategoryIcon(card.category),

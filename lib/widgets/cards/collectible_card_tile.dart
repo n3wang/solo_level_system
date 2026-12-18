@@ -47,11 +47,10 @@ class CollectibleCardTile extends StatelessWidget {
         (CollectibleCardLayout.isFullBleedAsset(card.imageAsset) ||
             (artOnly && hasPaintedArt));
     final radius = BorderRadius.circular(AppUiSizes.radiusMd);
+    // Locked cards get a dashed outline instead of the solid one.
+    final locked = !card.isAcquired && !artOnly;
 
-    return InkWell(
-      borderRadius: radius,
-      onTap: onTap,
-      child: fullBleed
+    final face = fullBleed
           ? _buildFullBleedFace(
               context,
               scheme: scheme,
@@ -72,9 +71,28 @@ class CollectibleCardTile extends StatelessWidget {
               radius: radius,
               revealed: revealed,
               canAfford: canAfford,
-            ),
+            );
+
+    return InkWell(
+      borderRadius: radius,
+      onTap: onTap,
+      child: locked
+          ? CustomPaint(
+              foregroundPainter: _DashedRRectPainter(
+                color: scheme.outline.withValues(alpha: 0.7),
+                radius: AppUiSizes.radiusMd,
+              ),
+              child: face,
+            )
+          : face,
     );
   }
+
+  /// Solid outline for owned cards; none when locked (dashed is painted on
+  /// top instead).
+  BorderSide _outline(ColorScheme scheme) => card.isAcquired || artOnly
+      ? BorderSide(color: scheme.outline.withValues(alpha: 0.6))
+      : BorderSide.none;
 
   /// Picture runs edge to edge from the top of the card; title and footer
   /// sit below it, status icons float over the art's top-right corner.
@@ -84,8 +102,6 @@ class CollectibleCardTile extends StatelessWidget {
     required BorderRadius radius,
     required bool canAfford,
   }) {
-    // Programs (timed footers) use the square face; only cost remains here.
-    final showFooter = !card.isAcquired;
     final localPath = overrideLocalImagePath ?? card.localImagePath;
     final hasLocal = localPath != null && localPath.isNotEmpty;
     // Only catalog icon sprites (drawn on white) are shown whole; photos,
@@ -101,7 +117,7 @@ class CollectibleCardTile extends StatelessWidget {
       color: scheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: scheme.outline.withValues(alpha: 0.6)),
+        side: _outline(scheme),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -126,41 +142,31 @@ class CollectibleCardTile extends StatelessWidget {
                     card: card,
                     revealed: true,
                     onImage: true,
+                    canAfford: canAfford,
                   ),
                 ),
               ],
             ),
           ),
-          // Remaining 1/4: title (and cost on locked cards) on one row.
+          // Remaining 1/4: title.
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppUiSizes.xs,
                 vertical: AppUiSizes.xxs,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Text(
-                      card.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontSize: CollectibleCardLayout.tileTitleFontSize,
-                        height: 1.1,
-                      ),
-                    ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  card.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: CollectibleCardLayout.tileTitleFontSize,
+                    height: 1.1,
                   ),
-                  if (showFooter) ...[
-                    const SizedBox(width: AppUiSizes.xxs),
-                    CollectibleCardPointsLabel(
-                      card: card,
-                      canAfford: canAfford,
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),
@@ -176,15 +182,14 @@ class CollectibleCardTile extends StatelessWidget {
     required bool revealed,
     required bool canAfford,
   }) {
-    // Owned cards have no cost to show; skip the empty footer row so the
-    // title gets the space.
+    // Cost sits with the top-right icons; the footer is only the timer.
     final showDuration = card.isProgram && card.durationSeconds > 0;
-    final showFooter = showDuration || !card.isAcquired;
+    final outline = _outline(scheme);
     return Container(
       padding: const EdgeInsets.all(AppUiSizes.xs),
       decoration: BoxDecoration(
         borderRadius: radius,
-        border: Border.all(color: scheme.outline.withValues(alpha: 0.6)),
+        border: outline == BorderSide.none ? null : Border.fromBorderSide(outline),
         color: scheme.surface,
       ),
       child: Column(
@@ -192,10 +197,17 @@ class CollectibleCardTile extends StatelessWidget {
         children: [
           Align(
             alignment: Alignment.centerRight,
-            child: CollectibleCardStatusIcons(card: card, revealed: revealed),
+            child: CollectibleCardStatusIcons(
+              card: card,
+              revealed: revealed,
+              canAfford: canAfford,
+            ),
           ),
           Expanded(
-            child: LayoutBuilder(
+            // Hidden (unrevealed) cards leave the face empty — no "?" art.
+            child: !revealed
+                ? const SizedBox.shrink()
+                : LayoutBuilder(
               builder: (context, constraints) {
                 final artSize = CollectibleCardLayout.artSizeForWidth(
                   constraints.maxWidth,
@@ -222,28 +234,24 @@ class CollectibleCardTile extends StatelessWidget {
               height: 1.15,
             ),
           ),
-          if (showFooter) ...[
+          if (showDuration) ...[
             const SizedBox(height: AppUiSizes.xxs),
             Row(
               children: [
-                if (showDuration) ...[
-                  Icon(
-                    Icons.timer_outlined,
-                    size: 10,
+                Icon(
+                  Icons.timer_outlined,
+                  size: 10,
+                  color: scheme.onSurface.withValues(alpha: 0.6),
+                ),
+                const SizedBox(width: 2),
+                Text(
+                  card.formattedDuration,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: scheme.onSurface.withValues(alpha: 0.6),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 9,
                   ),
-                  const SizedBox(width: 2),
-                  Text(
-                    card.formattedDuration,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurface.withValues(alpha: 0.6),
-                      fontWeight: FontWeight.w600,
-                      fontSize: 9,
-                    ),
-                  ),
-                ],
-                const Spacer(),
-                CollectibleCardPointsLabel(card: card, canAfford: canAfford),
+                ),
               ],
             ),
           ],
@@ -265,7 +273,7 @@ class CollectibleCardTile extends StatelessWidget {
           : Colors.black,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: scheme.outline.withValues(alpha: 0.6)),
+        side: _outline(scheme),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -285,6 +293,7 @@ class CollectibleCardTile extends StatelessWidget {
                 card: card,
                 revealed: revealed,
                 onImage: true,
+                canAfford: canAfford,
               ),
             ),
             Positioned(
@@ -303,12 +312,6 @@ class CollectibleCardTile extends StatelessWidget {
                         height: 1.1,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: AppUiSizes.xs),
-                  CollectibleCardPointsLabel(
-                    card: card,
-                    canAfford: canAfford,
-                    overArt: true,
                   ),
                 ],
               ),
