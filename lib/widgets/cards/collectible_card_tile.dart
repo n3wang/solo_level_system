@@ -329,17 +329,12 @@ class CollectibleCardTile extends StatelessWidget {
 class _DashedRRectPainter extends CustomPainter {
   final Color color;
   final double radius;
-  final double strokeWidth;
-  final double dash;
-  final double gap;
 
-  const _DashedRRectPainter({
-    required this.color,
-    required this.radius,
-    this.strokeWidth = 1,
-    this.dash = 4,
-    this.gap = 3,
-  });
+  static const double strokeWidth = 1;
+  static const double dash = 4;
+  static const double gap = 3;
+
+  const _DashedRRectPainter({required this.color, required this.radius});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -370,9 +365,5 @@ class _DashedRRectPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedRRectPainter old) =>
-      old.color != color ||
-      old.radius != radius ||
-      old.strokeWidth != strokeWidth ||
-      old.dash != dash ||
-      old.gap != gap;
+      old.color != color || old.radius != radius;
 }
