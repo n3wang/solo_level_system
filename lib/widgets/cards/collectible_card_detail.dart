@@ -27,7 +27,8 @@ Future<void> showCollectibleCardDetail({
   bool allowAcquire = true,
   bool acquiredReveal = false,
 
-  /// Always show art + description (games). Hub still spoils until acquired.
+  /// Always show art + description (games / clues); hub still spoils until
+  /// acquired.
   bool forceRevealContents = false,
 
   /// When true, hide place / year catalog facts (e.g. Chrono Atlas pre-confirm).
@@ -111,7 +112,8 @@ class _CollectibleCardDetailDialogState
   void initState() {
     super.initState();
     _isBookmarked = card.isBookmarked;
-    // Games (`forceRevealContents`) open on the description face; hub stays art-first.
+    // Games (`forceRevealContents`) open on the description face; hub stays
+    // art-first.
     _showDescription = widget.forceRevealContents;
     _phyEntries = _entriesFor(card);
     _currentEntry = _phyEntries.isNotEmpty
@@ -300,6 +302,8 @@ class _CollectibleCardDetailDialogState
 
   void _toggleDescription() {
     if (_activeQuotePanel == 'edit') return;
+    // Atlas guess: keep the clue visible, never the acquire-to-view overlay.
+    if (widget.hideCatalogFacts) return;
     setState(() {
       _showDescription = !_showDescription;
       if (!_showDescription) _activeQuotePanel = '';

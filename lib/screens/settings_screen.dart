@@ -778,33 +778,35 @@ class _SettingsScreenState extends State<SettingsScreen>
             );
           },
         ),
-        Divider(),
-        _buildSectionHeader('Developer'),
-        OnOffToggleListTile(
-          title: Text('Development data'),
-          subtitle: Text(
-            userSettings.developmentDataEnabled
-                ? 'Sample projects, test rewards, and demo history are shown'
-                : 'Dev samples stay in the database but are hidden from lists',
+        if (AppEnvironment.isDev) ...[
+          Divider(),
+          _buildSectionHeader('Developer'),
+          OnOffToggleListTile(
+            title: Text('Development data'),
+            subtitle: Text(
+              userSettings.developmentDataEnabled
+                  ? 'Sample projects, test rewards, and demo history are shown'
+                  : 'Dev samples stay in the database but are hidden from lists',
+            ),
+            value: userSettings.developmentDataEnabled,
+            onChanged: (value) async {
+              setState(() {
+                userSettings.developmentDataEnabled = value;
+              });
+              await DevData.setEnabled(value);
+              if (value) {
+                unawaited(AuthService().ensureStartupSession());
+              }
+              if (!mounted) return;
+              showAppSnack(
+                context,
+                text: value
+                    ? 'Development data enabled'
+                    : 'Development data hidden',
+              );
+            },
           ),
-          value: userSettings.developmentDataEnabled,
-          onChanged: (value) async {
-            setState(() {
-              userSettings.developmentDataEnabled = value;
-            });
-            await DevData.setEnabled(value);
-            if (value) {
-              unawaited(AuthService().ensureStartupSession());
-            }
-            if (!mounted) return;
-            showAppSnack(
-              context,
-              text: value
-                  ? 'Development data enabled'
-                  : 'Development data hidden',
-            );
-          },
-        ),
+        ],
       ],
     );
   }

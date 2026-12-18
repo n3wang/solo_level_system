@@ -1,11 +1,11 @@
 {
-    "name": "solo_level_system",
-    "short_name": "solo_level_system",
+    "name": "IRL Quest",
+    "short_name": "IRL Quest",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "IRL Quest",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

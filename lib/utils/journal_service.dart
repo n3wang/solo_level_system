@@ -34,7 +34,8 @@ class JournalService {
   static const String focusmateTitleKey = 'focusmateTitle';
   static const String focusmatePartnerNamesKey = 'focusmatePartnerNames';
   static const String focusmatePartnerIdsKey = 'focusmatePartnerIds';
-  static const String focusmatePartnersResolvedKey = 'focusmatePartnersResolved';
+  static const String focusmatePartnersResolvedKey =
+      'focusmatePartnersResolved';
   static const String inProgressKey = 'inProgress';
   static const String accentColorKey = 'accentColor';
 
@@ -192,8 +193,8 @@ class JournalService {
     final start = dayOnly(day);
     // Dedupe before filtering so the same copy is chosen as in the day feed.
     return _withoutFocusmateDuplicates(
-      Hive.box<JournalEntryModel>(boxName).values,
-    )
+          Hive.box<JournalEntryModel>(boxName).values,
+        )
         .where(
           (e) => isTask(e) && !isTaskDone(e) && e.createdAt.isBefore(start),
         )
@@ -276,7 +277,8 @@ class JournalService {
       final partners = focusmatePartnerNamesOf(session);
       final durationLabel = inProgress ? '…' : '$mins min';
       final local = session.createdAt.toLocal();
-      final startedAt = '${local.hour.toString().padLeft(2, '0')}:'
+      final startedAt =
+          '${local.hour.toString().padLeft(2, '0')}:'
           '${local.minute.toString().padLeft(2, '0')}';
       final bits = <String>[
         '[f$ordinal-$minsPart] Focusmate $startedAt',

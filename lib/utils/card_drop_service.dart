@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:hive/hive.dart';
+import 'package:solo_level_system/config/app_environment.dart';
 import 'package:solo_level_system/models/card_model.dart';
 import 'package:solo_level_system/utils/character_stats_service.dart';
 
@@ -55,6 +56,10 @@ class CardDropService {
       return false;
     }
     if (card.cardType == CardType.reward) return false;
+    if (!AppEnvironment.isDev &&
+        card.category.trim().toLowerCase() == 'dnd5e') {
+      return false;
+    }
     // Explicit purchase-only flags (custom / shop goals).
     final meta = card.metadata;
     if (meta['purchaseOnly'] == true || meta['isReward'] == true) {

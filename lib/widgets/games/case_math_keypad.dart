@@ -31,7 +31,7 @@ class CaseMathKeypadButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           padding: EdgeInsets.zero,
-          minimumSize: Size.zero,
+          minimumSize: Size(compact ? 36 : 44, compact ? 36 : 44),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           backgroundColor: opaque ? surface : null,
           shape: RoundedRectangleBorder(
@@ -48,7 +48,7 @@ class CaseMathKeypadButton extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               )
-            : Icon(icon, size: compact ? 15 : 22),
+            : Icon(icon, size: compact ? 18 : 22),
       ),
     );
   }
@@ -66,6 +66,8 @@ class CaseMathDigitPad extends StatelessWidget {
     this.actionIcon = Icons.check,
     this.compact = false,
     this.opaqueKeys = false,
+    this.showDecimalKey = true,
+    this.showFractionKey = false,
   });
 
   final ValueChanged<String> onKeyTap;
@@ -76,6 +78,8 @@ class CaseMathDigitPad extends StatelessWidget {
   final IconData actionIcon;
   final bool compact;
   final bool opaqueKeys;
+  final bool showDecimalKey;
+  final bool showFractionKey;
 
   @override
   Widget build(BuildContext context) {
@@ -116,15 +120,29 @@ class CaseMathDigitPad extends StatelessWidget {
               ),
               SizedBox(width: gap),
             ],
-            Expanded(
-              child: CaseMathKeypadButton(
-                label: '.',
-                compact: compact,
-                opaque: opaqueKeys,
-                onPressed: () => onKeyTap('.'),
+            if (showDecimalKey) ...[
+              Expanded(
+                child: CaseMathKeypadButton(
+                  label: '.',
+                  compact: compact,
+                  opaque: opaqueKeys,
+                  onPressed: () => onKeyTap('.'),
+                ),
               ),
-            ),
-            SizedBox(width: gap),
+              SizedBox(width: gap),
+            ],
+            if (showFractionKey) ...[
+              Expanded(
+                child: CaseMathKeypadButton(
+                  label: '/',
+                  semanticLabel: 'Fraction bar',
+                  compact: compact,
+                  opaque: opaqueKeys,
+                  onPressed: () => onKeyTap('/'),
+                ),
+              ),
+              SizedBox(width: gap),
+            ],
             Expanded(
               child: CaseMathKeypadButton(
                 label: '0',

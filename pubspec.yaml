@@ -1,5 +1,5 @@
 name: solo_level_system
-description: "A new Flutter project."
+description: "IRL Quest"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -144,4 +144,15 @@ flutter:
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "assets/images/icon/icon.png"
+  remove_alpha_ios: true
+  image_path: "assets/images/icon/exported_icons/icon_256x256.png"
+  macos:
+    generate: true
+    image_path: "assets/images/icon/exported_icons/icon_256x256.png"
+  windows:
+    generate: true
+    image_path: "assets/images/icon/exported_icons/icon_256x256.png"
+    icon_size: 256
+  web:
+    generate: true
+    image_path: "assets/images/icon/exported_icons/icon_256x256.png"

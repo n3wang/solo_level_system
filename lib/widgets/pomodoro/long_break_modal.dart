@@ -435,74 +435,84 @@ class _LongBreakSheetBodyState extends State<_LongBreakSheetBody> {
         child: Card(
           margin: EdgeInsets.zero,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppUiSizes.xs,
-              vertical: AppUiSizes.xxs,
+            padding: const EdgeInsets.fromLTRB(
+              AppUiSizes.xs,
+              AppUiSizes.xs,
+              AppUiSizes.sm,
+              AppUiSizes.xs,
             ),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Checkbox(
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   value: e.isCompleted,
                   onChanged: (_) {
                     e.isCompleted = !e.isCompleted;
                     _persist(e);
                   },
                 ),
+                const SizedBox(width: AppUiSizes.xs),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         e.displayLabel(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyLarge?.copyWith(
-                          decoration:
-                              e.isCompleted
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                          color:
-                              e.isCompleted
-                                  ? theme.colorScheme.onSurfaceVariant
-                                  : null,
+                          decoration: e.isCompleted
+                              ? TextDecoration.lineThrough
+                              : null,
+                          color: e.isCompleted
+                              ? theme.colorScheme.onSurfaceVariant
+                              : null,
                         ),
                       ),
                       Text(
                         e.url,
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
+                      const SizedBox(height: AppUiSizes.xxs),
+                      Row(
+                        children: [
+                          if (e.hasChapters) ...[
+                            _tileAction(
+                              tooltip: 'Previous chapter',
+                              icon: Icons.remove,
+                              onPressed: () => _bumpChapter(e, -1),
+                            ),
+                            _tileAction(
+                              tooltip: 'Next chapter',
+                              icon: Icons.add,
+                              onPressed: () => _bumpChapter(e, 1),
+                            ),
+                          ],
+                          _tileAction(
+                            tooltip: 'Open link',
+                            icon: Icons.open_in_new,
+                            onPressed: () => _openExternal(e.url),
+                          ),
+                          _tileAction(
+                            tooltip: 'Copy link',
+                            icon: Icons.copy,
+                            onPressed: () => _copyUrl(e.url),
+                          ),
+                          _tileAction(
+                            tooltip: 'Archive',
+                            icon: Icons.archive_outlined,
+                            onPressed: () => _archive(e),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
-                ),
-                if (e.hasChapters) ...[
-                  IconButton(
-                    tooltip: 'Previous chapter',
-                    icon: const Icon(Icons.remove),
-                    onPressed: () => _bumpChapter(e, -1),
-                  ),
-                  IconButton(
-                    tooltip: 'Next chapter',
-                    icon: const Icon(Icons.add),
-                    onPressed: () => _bumpChapter(e, 1),
-                  ),
-                ],
-                IconButton(
-                  tooltip: 'Open link',
-                  icon: const Icon(Icons.open_in_new),
-                  onPressed: () => _openExternal(e.url),
-                ),
-                IconButton(
-                  tooltip: 'Copy link',
-                  icon: const Icon(Icons.copy),
-                  onPressed: () => _copyUrl(e.url),
-                ),
-                IconButton(
-                  tooltip: 'Archive',
-                  icon: const Icon(Icons.archive_outlined),
-                  onPressed: () => _archive(e),
                 ),
               ],
             ),
@@ -512,6 +522,24 @@ class _LongBreakSheetBodyState extends State<_LongBreakSheetBody> {
     );
 
     return tileContent;
+  }
+
+  Widget _tileAction({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onPressed,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 16),
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+      style: const ButtonStyle(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    );
   }
 
   void _bumpChapter(LongBreakQueueItemModel e, int delta) {

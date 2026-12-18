@@ -1,3 +1,4 @@
+import 'package:solo_level_system/config/app_environment.dart';
 import 'package:solo_level_system/models/card_model.dart';
 import 'package:solo_level_system/models/reward_model.dart';
 import 'package:solo_level_system/utils/dev_data.dart';
@@ -277,6 +278,10 @@ class CardRepository {
 
     for (final item in cards) {
       if (!DevData.showDevData && DevData.isDevCard(item)) continue;
+      if (!AppEnvironment.isDev &&
+          item.category.trim().toLowerCase() == 'dnd5e') {
+        continue;
+      }
       result.add(fromCardModel(item));
     }
 

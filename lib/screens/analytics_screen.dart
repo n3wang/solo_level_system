@@ -5,6 +5,7 @@ import 'package:solo_level_system/widgets/common/icon_toggle_group.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/constants/collectible_card_layout.dart';
+import 'package:solo_level_system/constants/heatmap_layout.dart';
 import 'package:solo_level_system/models/enhanced_audio_model.dart';
 import 'package:solo_level_system/models/pomodoro_model.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
@@ -43,28 +44,35 @@ class AnalyticsScreen extends StatefulWidget {
 }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late TabController _tabController;
   StatsPeriod _selectedPeriod = StatsPeriod.week;
   _ProgressData _selectedProgressData = _ProgressData.focus;
   late final Future<void> _collectionBoxesFuture;
 
+  static const _baseLabels = ['Collection', 'Progress', 'Social', 'Overview'];
+
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    _tabController.addListener(() {
-      if (mounted) setState(() {});
-    });
+    _tabController = TabController(length: _baseLabels.length, vsync: this);
+    _tabController.addListener(_onTabChanged);
     _collectionBoxesFuture = Future.wait([
+      _ensureBoxIsOpen<PomodoroModel>('pomodoros'),
+      _ensureBoxIsOpen<WorkoutSessionModel>('workoutSessions'),
       _ensureBoxIsOpen<CardModel>('motivationItems'),
       _ensureBoxIsOpen<RewardModel>('rewards'),
       _ensureBoxIsOpen<UserProgressModel>('userProgress'),
     ]);
   }
 
+  void _onTabChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     super.dispose();
   }
@@ -74,7 +82,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     return Scaffold(
       appBar: StandardTabAppBar(
         controller: _tabController,
-        labels: const ['Collection', 'Progress', 'Social'],
+        labels: _baseLabels,
         isScrollable: false,
       ),
       floatingActionButton: _tabController.index == 0
@@ -86,27 +94,33 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           : null,
       body: Column(
         children: [
-          if (_tabController.index == 1)
+          if (_tabController.index == 1 || _tabController.index == 3)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppUiSizes.lg,
                 vertical: AppUiSizes.sm,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: StatsPeriodChips(
+              child: _tabController.index == 1
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: StatsPeriodChips(
+                            value: _selectedPeriod,
+                            onChanged: (period) =>
+                                setState(() => _selectedPeriod = period),
+                          ),
+                        ),
+                        const SizedBox(width: AppUiSizes.md),
+                        _buildProgressDataSwitcher(),
+                      ],
+                    )
+                  : StatsPeriodChips(
                       value: _selectedPeriod,
                       onChanged: (period) =>
                           setState(() => _selectedPeriod = period),
                     ),
-                  ),
-                  const SizedBox(width: AppUiSizes.md),
-                  _buildProgressDataSwitcher(),
-                ],
-              ),
             ),
           Expanded(
             child: TabBarView(
@@ -115,6 +129,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                 _buildCollectionTab(),
                 _buildProgressTab(),
                 const SocialScreen(),
+                _buildOverviewTab(),
               ],
             ),
           ),
@@ -164,6 +179,262 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
       },
     );
   }
+
+  Widget _buildOverviewTab() {
+    return FutureBuilder(
+      future: _collectionBoxesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (snapshot.hasError) {
+          return Center(child: Text('Error loading data: ${snapshot.error}'));
+        }
+
+        return ValueListenableBuilder(
+          valueListenable: Hive.box<PomodoroModel>('pomodoros').listenable(),
+          builder: (context, pomodoroBox, _) {
+            return ValueListenableBuilder(
+              valueListenable: Hive.box<WorkoutSessionModel>(
+                'workoutSessions',
+              ).listenable(),
+              builder: (context, workoutBox, _) {
+                final pomodoros = DevData.visibleOnly(
+                  pomodoroBox.values,
+                  idOf: (_) => null,
+                  projectIdOf: (p) => p.project_id,
+                );
+                final workouts = DevData.visibleOnly(
+                  workoutBox.values,
+                  idOf: (s) => s.id,
+                  tagsOf: (s) => s.tags,
+                );
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppUiSizes.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildWeeklyOverview(pomodoros, workouts),
+                      const SizedBox(height: AppUiSizes.xxl),
+                      _buildFocusStats(
+                        _filterSessionsByPeriod(pomodoros),
+                        _filterSessionsByPreviousPeriod(pomodoros),
+                      ),
+                      const SizedBox(height: AppUiSizes.xxl),
+                      _buildWorkoutStats(
+                        _filterWorkoutsByPeriod(workouts),
+                        _filterWorkoutsByPreviousPeriod(workouts),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildWeeklyOverview(
+    List<PomodoroModel> pomodoros,
+    List<WorkoutSessionModel> workouts,
+  ) {
+    final today = DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+    final days = List.generate(
+      HeatmapLayout.cellCount,
+      (index) => todayDate.subtract(
+        Duration(days: HeatmapLayout.cellCount - 1 - index),
+      ),
+    );
+    final focusMinutes = days
+        .map(
+          (day) => pomodoros
+              .where((session) => _isSameDay(session.startTime, day))
+              .fold<int>(0, (total, session) => total + session.minutesSpent),
+        )
+        .toList();
+    final workoutMinutes = days
+        .map(
+          (day) => workouts
+              .where(
+                (session) =>
+                    session.isCompleted && _isSameDay(session.startTime, day),
+              )
+              .fold<int>(
+                0,
+                (total, session) => total + session.durationMinutes,
+              ),
+        )
+        .toList();
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final workoutColor = AppColorPalette.color1;
+    final focusColor = AppColorPalette.color2;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final layout = HeatmapLayout.forWidth(constraints.maxWidth);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: SizedBox(
+                width: layout.totalWidth,
+                child: Column(
+                  children: [
+                    _buildHeatmapRow(
+                      color: workoutColor,
+                      values: workoutMinutes,
+                      cellSize: layout.cellSize,
+                      gap: layout.gap,
+                    ),
+                    SizedBox(height: layout.gap),
+                    _buildHeatmapRow(
+                      color: focusColor,
+                      values: focusMinutes,
+                      cellSize: layout.cellSize,
+                      gap: layout.gap,
+                    ),
+                    const SizedBox(height: AppUiSizes.sm),
+                    Row(
+                      children: [
+                        for (var index = 0; index < days.length; index++) ...[
+                          if (index > 0) SizedBox(width: layout.gap),
+                          SizedBox(
+                            width: layout.cellSize,
+                            child: Column(
+                              children: [
+                                Text(
+                                  dayNames[days[index].weekday - 1],
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        fontSize: AppColorPalette.fontSizeSmall,
+                                        fontWeight: index == days.length - 1
+                                            ? FontWeight.w700
+                                            : null,
+                                      ),
+                                ),
+                                Text(
+                                  '${days[index].month}/${days[index].day}',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        fontSize:
+                                            AppColorPalette.fontSizeXSmall,
+                                        color: AppColorPalette.textSecondary,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppUiSizes.md),
+            Row(
+              children: [
+                _buildMinutesLegendChip('workout', workoutColor),
+                const SizedBox(width: AppUiSizes.sm),
+                _buildMinutesLegendChip('focus', focusColor),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildHeatmapRow({
+    required Color color,
+    required List<int> values,
+    required double cellSize,
+    required double gap,
+  }) {
+    final maxMinutes = values.fold<int>(
+      0,
+      (max, value) => value > max ? value : max,
+    );
+    final cells = <Widget>[];
+    for (var index = 0; index < values.length; index++) {
+      if (index > 0) cells.add(SizedBox(width: gap));
+      final minutes = values[index];
+      final intensity = maxMinutes == 0 || minutes == 0
+          ? 0.0
+          : (minutes / maxMinutes).clamp(0.0, 1.0);
+      cells.add(
+        _buildDayMinuteChip(
+          minutes == 0 ? '' : '$minutes',
+          color,
+          intensity: intensity,
+          size: cellSize,
+        ),
+      );
+    }
+    return Row(children: cells);
+  }
+
+  Widget _buildMinutesLegendChip(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(AppUiSizes.buttonRadius),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDayMinuteChip(
+    String value,
+    Color color, {
+    required double intensity,
+    required double size,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final isEmpty = value.isEmpty;
+    final fill = isEmpty
+        ? scheme.onSurface.withValues(alpha: 0.08)
+        : color.withValues(alpha: 0.22 + (intensity * 0.68));
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: isEmpty
+          ? null
+          : Text(
+              value,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: scheme.onSurface,
+                fontSize: size >= 36 ? 11 : 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+    );
+  }
+
+  bool _isSameDay(DateTime first, DateTime second) =>
+      first.year == second.year &&
+      first.month == second.month &&
+      first.day == second.day;
 
   Widget _buildProgressDataSwitcher() {
     return IconToggleGroup<_ProgressData>(

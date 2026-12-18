@@ -1,6 +1,9 @@
 class AppEnvironment {
   AppEnvironment._();
 
+  /// User-facing app name (home screen, window title, tray).
+  static const String appDisplayName = 'IRL Quest';
+
   /// Local vs deployed API. Flip this — no `--dart-define` needed.
   /// false = deployed apinet (https://apinet.l.l0l.in) for auth, sync,
   /// profiles, friends, journal and share links.
@@ -40,7 +43,9 @@ class AppEnvironment {
   static String get name => _rawEnv.toLowerCase();
 
   /// True when development / test seed data and demo behaviors are active.
+  /// Forced off when [isDev] is false so prod builds never show sample stats.
   static bool get isTest {
+    if (!isDev) return false;
     if (_developmentDataEnabled != null) return _developmentDataEnabled!;
     return defaultDevelopmentData ||
         _explicitTestMode ||

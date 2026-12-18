@@ -559,7 +559,7 @@ class _MyAppState extends State<MyApp> {
     // Show error screen if initialization failed
     if (widget.initializationError != null) {
       return MaterialApp(
-        title: 'Solo Level System - Error',
+        title: '${AppEnvironment.appDisplayName} - Error',
         home: Scaffold(
           appBar: AppBar(title: Text('Initialization Error')),
           body: Center(
@@ -610,8 +610,8 @@ class _MyAppState extends State<MyApp> {
 
     return MaterialApp(
       title: AppEnvironment.isTest
-          ? 'Solo Level System (TEST)'
-          : 'Solo Level System',
+          ? '${AppEnvironment.appDisplayName} (TEST)'
+          : AppEnvironment.appDisplayName,
       theme: ThemeData(
         primarySwatch: primaryMaterialColor,
         primaryColor: AppColorPalette.primary,

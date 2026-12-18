@@ -7,14 +7,18 @@ import 'package:hive/hive.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/utils/times_tables/times_tables_problems.dart';
+import 'package:solo_level_system/utils/times_tables/times_tables_rational.dart';
+import 'package:solo_level_system/utils/times_tables/times_tables_worked.dart';
 import 'package:solo_level_system/widgets/common/button_components.dart';
 import 'package:solo_level_system/widgets/common/settings_rect_chip.dart';
 import 'package:solo_level_system/widgets/games/case_math_keypad.dart';
+import 'package:solo_level_system/widgets/games/math_fraction_view.dart';
 import 'package:solo_level_system/widgets/games/retro_scoreboard.dart';
+import 'package:solo_level_system/widgets/games/times_worked_solution.dart';
 
 enum _TimesPhase { ready, countdown, racing, summary }
 
-/// Timed multiplication-table race (facts without 1, 2, or 10).
+/// Timed times-tables race (integers, fractions, or factorial division).
 class TimesTablesScreen extends StatefulWidget {
   const TimesTablesScreen({
     super.key,
@@ -25,6 +29,8 @@ class TimesTablesScreen extends StatefulWidget {
 
   static const highScoreKey = 'times_tables_high_scores';
   static const durationKey = 'times_tables_duration_seconds';
+  static const setKey = 'times_tables_set_id';
+  static const masteredFactsKey = 'times_tables_mastered_facts';
 
   @override
   State<TimesTablesScreen> createState() => _TimesTablesScreenState();
@@ -38,14 +44,18 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
   final _random = Random();
 
   _TimesPhase _phase = _TimesPhase.ready;
+  TimesTablesSet _set = TimesTablesSet.integers312;
   int _durationSeconds = 60;
   int _countdownLeft = _countdownSeconds;
   int _remainingMs = 60000;
   DateTime? _raceStartedAt;
   Timer? _ticker;
 
-  TimesTableProblem _problem = const TimesTableProblem(3, 3);
+  TimesTableProblem _problem = TimesTableProblem.integer(3, 3);
+  TimesWorkedSolution? _lastWorked;
   String _answerText = '';
+  bool _missedCurrent = false;
+  Set<String> _masteredKeys = {};
   int _correct = 0;
   int _misses = 0;
   int _streak = 0;
@@ -76,18 +86,57 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
   Future<void> _loadPrefs() async {
     final box = await _TimesHighScores._box();
     final stored = box.get(TimesTablesScreen.durationKey);
+    final setId = box.get(TimesTablesScreen.setKey);
+    final masteredRaw = box.get(TimesTablesScreen.masteredFactsKey);
     if (!mounted) return;
     setState(() {
       if (stored is num && _durations.contains(stored.toInt())) {
         _durationSeconds = stored.toInt();
       }
+      _set = TimesTablesSet.byId(setId?.toString());
+      if (masteredRaw is List) {
+        _masteredKeys = {
+          for (final key in masteredRaw)
+            if (key != null && key.toString().isNotEmpty) key.toString(),
+        };
+      }
     });
+  }
+
+  Future<void> _persistMastered() async {
+    final box = await _TimesHighScores._box();
+    await box.put(
+      TimesTablesScreen.masteredFactsKey,
+      _masteredKeys.toList(),
+    );
+  }
+
+  String get _boardKey {
+    if (_set.id == TimesTablesSet.integers312.id) {
+      return TimesTablesScreen.highScoreKey;
+    }
+    return '${TimesTablesScreen.highScoreKey}_${_set.id}';
+  }
+
+  TimesTableProblem _nextProblem({TimesTableProblem? avoid}) {
+    return TimesTablesProblems.next(
+      _random,
+      set: _set,
+      avoid: avoid,
+      masteredKeys: _masteredKeys,
+    );
   }
 
   Future<void> _setDuration(int seconds) async {
     setState(() => _durationSeconds = seconds);
     final box = await _TimesHighScores._box();
     await box.put(TimesTablesScreen.durationKey, seconds);
+  }
+
+  Future<void> _setFactSet(TimesTablesSet set) async {
+    setState(() => _set = set);
+    final box = await _TimesHighScores._box();
+    await box.put(TimesTablesScreen.setKey, set.id);
   }
 
   void _startCountdown() {
@@ -102,7 +151,9 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
       _sessionScore = 0;
       _answerText = '';
       _flashWrong = false;
-      _problem = TimesTablesProblems.next(_random);
+      _missedCurrent = false;
+      _lastWorked = null;
+      _problem = _nextProblem();
       _remainingMs = _durationSeconds * 1000;
     });
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -146,7 +197,7 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
     final result = await _TimesHighScores.record(
       score: _sessionScore,
       at: finishedAt,
-      storageKey: TimesTablesScreen.highScoreKey,
+      storageKey: _boardKey,
     );
     if (!mounted) return;
     setState(() {
@@ -193,11 +244,16 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
 
   void _submit() {
     if (_phase != _TimesPhase.racing) return;
-    final parsed = int.tryParse(_answerText);
+    final parsed = TimesRational.tryParse(_answerText);
     if (parsed == null) return;
-    if (parsed == _problem.product) {
+    if (_problem.accepts(parsed)) {
       final nextStreak = _streak + 1;
       final points = _pointsForStreak(nextStreak);
+      final masteredFirstTry = !_missedCurrent;
+      if (masteredFirstTry) {
+        _masteredKeys = {..._masteredKeys, _problem.canonicalKey};
+        unawaited(_persistMastered());
+      }
       setState(() {
         _correct++;
         _streak = nextStreak;
@@ -205,11 +261,14 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
         _sessionScore += points;
         _answerText = '';
         _flashWrong = false;
-        _problem = TimesTablesProblems.next(_random, avoid: _problem);
+        _missedCurrent = false;
+        _lastWorked = TimesWorkedSolution.fromProblem(_problem);
+        _problem = _nextProblem(avoid: _problem);
       });
     } else {
       setState(() {
         _misses++;
+        _missedCurrent = true;
         _streak = 0;
         _answerText = '';
         _flashWrong = true;
@@ -223,10 +282,18 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
   void _appendDigit(String digit) {
     if (_phase != _TimesPhase.racing) return;
     if (digit == '.') return;
-    if (_answerText.length >= 4) return;
+    if (digit == '/') {
+      if (!_set.usesFractionKey) return;
+      if (_answerText.isEmpty || _answerText.contains('/')) return;
+    } else if (digit.contains(RegExp(r'[^0-9]'))) {
+      return;
+    }
+    if (_answerText.length >= 8) return;
     setState(() => _answerText += digit);
-    final expected = '${_problem.product}';
-    if (_answerText.length >= expected.length) _submit();
+    final parsed = TimesRational.tryParse(_answerText);
+    if (parsed != null && _problem.accepts(parsed)) {
+      _submit();
+    }
   }
 
   void _backspace() {
@@ -247,6 +314,11 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
     }
     if (key == LogicalKeyboardKey.backspace) {
       _backspace();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.slash ||
+        key == LogicalKeyboardKey.numpadDivide) {
+      _appendDigit('/');
       return KeyEventResult.handled;
     }
     final digit = _digitForKey(key);
@@ -341,6 +413,86 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
     );
   }
 
+  Widget _buildPrompt(Color color) {
+    if (_problem.kind == TimesTablesKind.simplify) {
+      return MathFractionView.rational(
+        _problem.left,
+        reduce: false,
+        fontSize: 48,
+        color: color,
+      );
+    }
+    if (_problem.showsBinaryFractions) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          MathFractionView.rational(
+            _problem.left,
+            reduce: false,
+            color: color,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              _problem.operatorSymbol,
+              style: TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ),
+          MathFractionView.rational(
+            _problem.right,
+            reduce: false,
+            color: color,
+          ),
+        ],
+      );
+    }
+    return Text(
+      _problem.prompt,
+      style: TextStyle(
+        fontSize: _problem.kind == TimesTablesKind.factorials ? 36 : 44,
+        fontWeight: FontWeight.w800,
+        color: color,
+        letterSpacing: 1.2,
+      ),
+    );
+  }
+
+  Widget _buildAnswer() {
+    final empty = _answerText.isEmpty;
+    final color = empty
+        ? AppColorPalette.textSecondary
+        : AppColorPalette.textColor;
+    if (empty) {
+      return Text(
+        '·',
+        style: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      );
+    }
+    if (_answerText.contains('/')) {
+      return MathFractionView.input(
+        _answerText,
+        color: color,
+      );
+    }
+    return Text(
+      _answerText,
+      style: TextStyle(
+        fontSize: 28,
+        fontWeight: FontWeight.w700,
+        color: color,
+      ),
+    );
+  }
+
   Widget _buildReady(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -352,28 +504,50 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Race the clock. Facts skip 1, 2, and 10.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColorPalette.textSecondary,
+                Expanded(
+                  child: ListView(
+                    children: [
+                      Text(
+                        _set.blurb,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColorPalette.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppUiSizes.lg),
+                      SettingsRectChipGroup<TimesTablesSet>(
+                        title: 'Facts',
+                        titlePadding: EdgeInsets.zero,
+                        padding: EdgeInsets.zero,
+                        size: SettingsRectChipSize.compact,
+                        options: [
+                          for (final set in TimesTablesSet.values)
+                            SettingsRectChipOption(
+                              value: set,
+                              label: set.label,
+                            ),
+                        ],
+                        value: _set,
+                        onChanged: _setFactSet,
+                      ),
+                      const SizedBox(height: AppUiSizes.lg),
+                      SettingsRectChipGroup<int>(
+                        title: 'Duration',
+                        titlePadding: EdgeInsets.zero,
+                        padding: EdgeInsets.zero,
+                        options: [
+                          for (final seconds in _durations)
+                            SettingsRectChipOption(
+                              value: seconds,
+                              label: '${seconds}s',
+                            ),
+                        ],
+                        value: _durationSeconds,
+                        onChanged: _setDuration,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: AppUiSizes.lg),
-                SettingsRectChipGroup<int>(
-                  title: 'Duration',
-                  titlePadding: EdgeInsets.zero,
-                  options: [
-                    for (final seconds in _durations)
-                      SettingsRectChipOption(
-                        value: seconds,
-                        label: '${seconds}s',
-                      ),
-                  ],
-                  value: _durationSeconds,
-                  onChanged: _setDuration,
-                ),
-                const Spacer(),
                 PrimaryActionButton(
                   text: 'Start race',
                   icon: Icons.play_arrow,
@@ -417,7 +591,7 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _closeRow(title: 'Times Tables · ${secondsLeft}s'),
+        _closeRow(title: 'Times Tables · ${_set.label} · ${secondsLeft}s'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Row(
@@ -457,36 +631,38 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
             child: Column(
               children: [
-                Text(
-                  _problem.prompt,
-                  style: TextStyle(
-                    fontSize: 44,
-                    fontWeight: FontWeight.w800,
-                    color: promptColor,
-                    letterSpacing: 1.2,
-                  ),
-                ),
+                _buildPrompt(promptColor),
                 const SizedBox(height: AppUiSizes.md),
-                Text(
-                  _answerText.isEmpty ? '·' : _answerText,
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    color: _answerText.isEmpty
-                        ? AppColorPalette.textSecondary
-                        : AppColorPalette.textColor,
-                  ),
-                ),
+                _buildAnswer(),
                 const Spacer(),
-                SizedBox(
-                  width: 220,
-                  child: CaseMathDigitPad(
-                    compact: true,
-                    onKeyTap: _appendDigit,
-                    onBackspace: _backspace,
-                    onAction: _submit,
-                    actionLabel: 'Check',
-                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: _lastWorked == null
+                          ? const SizedBox.shrink()
+                          : Align(
+                              alignment: Alignment.bottomLeft,
+                              child: TimesWorkedSolutionPanel(
+                                solution: _lastWorked!,
+                              ),
+                            ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 220,
+                      child: CaseMathDigitPad(
+                        compact: true,
+                        showDecimalKey: false,
+                        showFractionKey: _set.usesFractionKey,
+                        onKeyTap: _appendDigit,
+                        onBackspace: _backspace,
+                        onAction: _submit,
+                        actionLabel: 'Check',
+                      ),
+                    ),
+                    const Expanded(child: SizedBox.shrink()),
+                  ],
                 ),
               ],
             ),
@@ -525,7 +701,7 @@ class _TimesTablesScreenState extends State<TimesTablesScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            '$_correct facts in ${_durationSeconds}s',
+            '$_correct facts in ${_durationSeconds}s · ${_set.label}',
             style: TextStyle(
               fontSize: 13,
               color: AppColorPalette.textSecondary,

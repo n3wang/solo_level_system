@@ -104,8 +104,9 @@ class _MetricTimeBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final yearCount = view.yearLabels.length;
     final columnWidths = <int, TableColumnWidth>{
-      0: const FlexColumnWidth(1.45),
-      for (var i = 0; i < yearCount; i++) i + 1: const FlexColumnWidth(1),
+      0: const MinColumnWidth(FixedColumnWidth(108), IntrinsicColumnWidth()),
+      for (var i = 0; i < yearCount; i++)
+        i + 1: const IntrinsicColumnWidth(),
     };
     final tableId = view.definition.id;
 
@@ -121,7 +122,7 @@ class _MetricTimeBlock extends StatelessWidget {
         for (final metric in view.displayMetrics)
           [
             _MetricCell(
-              label: metric.name,
+              label: metric.headerLabel,
               color: _labelColor(
                 highlights,
                 tableId: tableId,
@@ -166,8 +167,9 @@ class _EntityMetricBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final metrics = view.displayMetrics;
     final columnWidths = <int, TableColumnWidth>{
-      0: const FlexColumnWidth(1.55),
-      for (var i = 0; i < metrics.length; i++) i + 1: const FlexColumnWidth(1),
+      0: const MinColumnWidth(FixedColumnWidth(108), IntrinsicColumnWidth()),
+      for (var i = 0; i < metrics.length; i++)
+        i + 1: const IntrinsicColumnWidth(),
     };
     final tableId = view.definition.id;
 
@@ -177,7 +179,7 @@ class _EntityMetricBlock extends StatelessWidget {
       header: [
         _HeaderCell('Product', align: TextAlign.left),
         for (final metric in metrics)
-          _HeaderCell(metric.name, align: TextAlign.right),
+          _HeaderCell(metric.headerLabel, align: TextAlign.right),
       ],
       rows: [
         for (final entity in view.entities)
@@ -230,8 +232,8 @@ class _FixedCostBlock extends StatelessWidget {
     return _TableShell(
       title: view.definition.title,
       columnWidths: const {
-        0: FlexColumnWidth(1.8),
-        1: FlexColumnWidth(1),
+        0: MinColumnWidth(FixedColumnWidth(140), IntrinsicColumnWidth()),
+        1: IntrinsicColumnWidth(),
       },
       header: [
         _HeaderCell('Cost', align: TextAlign.left),
@@ -309,24 +311,36 @@ class _TableShell extends StatelessWidget {
               ),
             ),
           ),
-          Table(
-            columnWidths: columnWidths,
-            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-            border: TableBorder(
-              horizontalInside: BorderSide(
-                color: Colors.black.withValues(alpha: 0.08),
-                width: 0.6,
-              ),
-            ),
-            children: [
-              TableRow(
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.02),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                  child: Table(
+                    columnWidths: columnWidths,
+                    defaultColumnWidth: const IntrinsicColumnWidth(),
+                    defaultVerticalAlignment:
+                        TableCellVerticalAlignment.middle,
+                    border: TableBorder(
+                      horizontalInside: BorderSide(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        width: 0.6,
+                      ),
+                    ),
+                    children: [
+                      TableRow(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.02),
+                        ),
+                        children: header,
+                      ),
+                      for (final row in rows) TableRow(children: row),
+                    ],
+                  ),
                 ),
-                children: header,
-              ),
-              for (final row in rows) TableRow(children: row),
-            ],
+              );
+            },
           ),
         ],
       ),
@@ -343,12 +357,12 @@ class _HeaderCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-      child: Text(
-        text,
-        textAlign: align,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Text(
+          text,
+          textAlign: align,
+          maxLines: 2,
+        overflow: TextOverflow.visible,
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w700,
@@ -396,13 +410,13 @@ class _ValueCell extends StatelessWidget {
     final child = ColoredBox(
       color: highlight ?? Colors.transparent,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         child: Text(
           text,
           textAlign: TextAlign.right,
           maxLines: 1,
           softWrap: false,
-          overflow: TextOverflow.fade,
+          overflow: TextOverflow.visible,
           style: const TextStyle(
             fontSize: 10,
             fontFeatures: [FontFeature.tabularFigures()],
