@@ -247,17 +247,19 @@ class FocusmateService {
     final existing = _inflight;
     if (existing != null) return existing.future;
 
-    final key = await apiKey();
-    if (key == null || key.isEmpty || !connected.value) {
-      return const FocusmateSyncResult(error: 'Not connected');
-    }
-
+    // Claim the slot before any await: two callers racing past the check
+    // above would otherwise both import and write duplicate journal entries.
     final completer = Completer<FocusmateSyncResult>();
     _inflight = completer;
     syncing.value = true;
     FocusmateSyncResult result;
     try {
-      result = await _syncBody(key: key, initialWindow: initialWindow);
+      final key = await apiKey();
+      if (key == null || key.isEmpty || !connected.value) {
+        result = const FocusmateSyncResult(error: 'Not connected');
+      } else {
+        result = await _syncBody(key: key, initialWindow: initialWindow);
+      }
     } catch (e) {
       result = FocusmateSyncResult(error: _friendlyError(e));
     } finally {
@@ -415,6 +417,7 @@ class FocusmateService {
       if (existingJournal == null) {
         final resolved = await ensurePartners();
         final journalSession = await JournalService.addSessionCompleted(
+          id: JournalService.focusmateJournalId(sessionId),
           minutes: minutes,
           projectName: project?.name,
           source: 'focus',
@@ -428,6 +431,7 @@ class FocusmateService {
         );
         if (title != null && title.isNotEmpty) {
           await JournalService.addText(
+            id: JournalService.focusmateJournalId(sessionId, task: true),
             text: '$title · $minutes min',
             source: 'focus',
             parentSessionId: journalSession.id,

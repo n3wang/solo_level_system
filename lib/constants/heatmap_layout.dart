@@ -1,6 +1,6 @@
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 
-/// Shared GitHub-style heatmap grid used on overview and character stats.
+/// Shared GitHub-style heatmap grid used on activity and character stats.
 class HeatmapLayout {
   HeatmapLayout._();
 

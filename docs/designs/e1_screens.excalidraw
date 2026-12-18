@@ -12498,7 +12498,7 @@
       "version": 2084,
       "versionNonce": 1382915415,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1797004952986,
       "link": null,
       "locked": false,
@@ -12570,7 +12570,7 @@
       "version": 2158,
       "versionNonce": 1712290969,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1797004990460,
       "link": null,
       "locked": false,
@@ -18793,7 +18793,7 @@
       "height": 497.14844251407067,
       "angle": 0,
       "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
+      "backgroundColor": "#ffffff",
       "fillStyle": "solid",
       "strokeWidth": 1,
       "strokeStyle": "solid",
@@ -18806,8 +18806,8 @@
         "type": 3
       },
       "seed": 592765908,
-      "version": 348,
-      "versionNonce": 1378236341,
+      "version": 349,
+      "versionNonce": 424969909,
       "isDeleted": false,
       "boundElements": [
         {
@@ -18815,7 +18815,7 @@
           "id": "IQDzccj8hg7c8I7vORIFH"
         }
       ],
-      "updated": 1773013369562,
+      "updated": 1797446924427,
       "link": null,
       "locked": false
     },
@@ -24254,7 +24254,7 @@
       "version": 35,
       "versionNonce": 1694419863,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1797030173702,
       "link": null,
       "locked": false,
@@ -24298,7 +24298,7 @@
       "version": 63,
       "versionNonce": 477879929,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1797030187936,
       "link": null,
       "locked": false
@@ -24328,7 +24328,7 @@
       "version": 89,
       "versionNonce": 1911087095,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1797030193287,
       "link": null,
       "locked": false
@@ -24358,7 +24358,7 @@
       "version": 166,
       "versionNonce": 148660025,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1797030199836,
       "link": null,
       "locked": false

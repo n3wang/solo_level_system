@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 
-/// Shared top tab bar matching the Stats (Overview) pattern:
+/// Shared top tab bar matching the Stats (Collection) pattern:
 /// no colored fill, text-only tabs, primary underline for the active tab.
 ///
 /// Horizontal inset matches body content ([AppUiSizes.lg]) so the first tab
@@ -16,6 +16,7 @@ class StandardTabAppBar extends StatelessWidget implements PreferredSizeWidget {
   final TabController controller;
   final List<String> labels;
   final bool isScrollable;
+  final List<Widget> actions;
 
   /// If set and greater than [labels.length], the tab bar width is
   /// `contentWidth * labels.length / visualSlotCount`, left-aligned.
@@ -26,6 +27,7 @@ class StandardTabAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.controller,
     required this.labels,
     this.isScrollable = true,
+    this.actions = const [],
     this.visualSlotCount,
   });
 
@@ -93,8 +95,9 @@ class StandardTabAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
               Positioned.fill(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppUiSizes.lg,
+                  padding: EdgeInsets.only(
+                    left: AppUiSizes.lg,
+                    right: actions.isEmpty ? AppUiSizes.lg : 64,
                   ),
                   child: useSlots
                       ? LayoutBuilder(
@@ -112,6 +115,13 @@ class StandardTabAppBar extends StatelessWidget implements PreferredSizeWidget {
                       : Align(alignment: Alignment.centerLeft, child: tabBar),
                 ),
               ),
+              if (actions.isNotEmpty)
+                Positioned(
+                  right: AppUiSizes.xs,
+                  top: 0,
+                  bottom: 0,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+                ),
             ],
           ),
         ),

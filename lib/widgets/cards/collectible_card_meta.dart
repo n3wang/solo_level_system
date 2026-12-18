@@ -119,15 +119,8 @@ String collectibleAcquirePrompt(CardType type) {
   }
 }
 
-/// Ownership / cost copy used on tiles and overlays.
-String collectibleCardPointsText(CatalogCard card) {
-  if (card.isAcquired) {
-    return card.acquisitionCount > 1
-        ? 'owned x${card.acquisitionCount}'
-        : 'owned';
-  }
-  return '${card.pointsCost}';
-}
+/// Points cost shown on a locked tile.
+String collectibleCardPointsText(CatalogCard card) => '${card.pointsCost}';
 
 /// Catalog descriptions use `;` as a paragraph break.
 List<String> collectibleDescriptionParagraphs(String raw) {

@@ -1,6 +1,7 @@
 // lib/screens/active_workout_session_screen.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hive/hive.dart';
 import 'package:solo_level_system/models/exercise_model.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
@@ -74,6 +75,9 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
   /// Bumped per exercise when plan shortcuts change sets/weight so inputs refresh
   /// without wiping other exercises' in-progress edits.
   final Map<String, int> _fieldEpoch = {};
+
+  /// Set row showing a trash icon after a long press (one at a time).
+  String? _deleteArmedSetId;
 
   // ignore: unused_field
   bool _isLoading = false;
@@ -224,7 +228,8 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     _workoutDuration = Duration(
       seconds: (snap['elapsedSeconds'] as num?)?.toInt() ?? 0,
     );
-    _isPaused = snap['isPaused'] as bool? ?? false;
+    // There is no pause button: reopening a left session always resumes it.
+    _isPaused = false;
     _defaultRestSeconds = (snap['defaultRestSeconds'] as num?)?.toInt() ?? 60;
     _useLetterSetLabels = snap['useLetterSetLabels'] as bool? ?? false;
 
@@ -321,41 +326,46 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
         children: [
           Scaffold(
             appBar: AppBar(
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(widget.session.routineName),
-                  GestureDetector(
-                    onTap: widget.exercises.length > 1
-                        ? _showSessionExercisePicker
-                        : null,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            widget.sequentialMode
-                                ? 'Exercise ${_currentExerciseIndex + 1} of ${widget.exercises.length}  ·  ${_formatDuration(_workoutDuration)}'
-                                : _formatDuration(_workoutDuration),
+              titleSpacing: 0,
+              title: GestureDetector(
+                onTap: widget.exercises.length > 1
+                    ? _showSessionExercisePicker
+                    : null,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ?_buildWorkingSetBadge(),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _formatClock(widget.session.startTime),
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
                               color: AppColorPalette.onPrimary,
-                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                        ),
-                        if (widget.exercises.length > 1) ...[
-                          SizedBox(width: 4),
-                          Icon(
-                            Icons.unfold_more,
-                            size: 16,
-                            color: AppColorPalette.onPrimary,
+                          Text(
+                            _formatDuration(_workoutDuration),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColorPalette.onPrimary.withValues(
+                                alpha: 0.85,
+                              ),
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               actions: [
                 IconButton(
@@ -382,11 +392,8 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
                   tooltip: 'Session settings',
                 ),
                 IconButton(
-                  icon: Icon(_isPaused ? Icons.play_arrow : Icons.pause),
-                  onPressed: _togglePause,
-                ),
-                IconButton(
                   icon: Icon(Icons.stop),
+                  tooltip: 'End workout',
                   onPressed: _showEndWorkoutDialog,
                 ),
               ],
@@ -464,19 +471,25 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
                   child: widget.sequentialMode
                       ? (widget.exercises.isEmpty
                             ? const Center(child: Text('No exercises'))
-                            : IndexedStack(
-                                index: _currentExerciseIndex.clamp(
-                                  0,
-                                  widget.exercises.length - 1,
+                            : GestureDetector(
+                                // Swipe left → next exercise, right → previous.
+                                onHorizontalDragEnd: _onExerciseSwipe,
+                                child: IndexedStack(
+                                  index: _currentExerciseIndex.clamp(
+                                    0,
+                                    widget.exercises.length - 1,
+                                  ),
+                                  sizing: StackFit.expand,
+                                  children: [
+                                    for (final exercise in widget.exercises)
+                                      KeyedSubtree(
+                                        key: ValueKey(
+                                          'seq_keep_${exercise.id}',
+                                        ),
+                                        child: _buildExerciseView(exercise),
+                                      ),
+                                  ],
                                 ),
-                                sizing: StackFit.expand,
-                                children: [
-                                  for (final exercise in widget.exercises)
-                                    KeyedSubtree(
-                                      key: ValueKey('seq_keep_${exercise.id}'),
-                                      child: _buildExerciseView(exercise),
-                                    ),
-                                ],
                               ))
                       : TabBarView(
                           controller: _tabController,
@@ -605,9 +618,11 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
         children: [
           _buildExerciseHeader(exercise),
           SizedBox(height: 24),
-          _buildExerciseInstructions(exercise),
-          SizedBox(height: 24),
           _buildSetsTable(exercise, sets),
+          if (exercise.instructions.isNotEmpty) ...[
+            SizedBox(height: 24),
+            _buildExerciseInstructions(exercise),
+          ],
         ],
       ),
     );
@@ -718,25 +733,6 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
                         color: AppColorPalette.textSecondary,
                         fontSize: 14,
                       ),
-                    ),
-                    SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.edit_outlined,
-                          size: 14,
-                          color: AppColorPalette.color2,
-                        ),
-                        SizedBox(width: 4),
-                        Text(
-                          'Tap to edit',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColorPalette.color2,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
                     ),
                     if (exercise.personalRecord != null) ...[
                       SizedBox(height: 4),
@@ -928,6 +924,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     final unit = exercise.measurementUnit;
     final epoch = _fieldEpoch[exercise.id] ?? 0;
     final isSelected = _selectedSetIndex[exercise.id] == index;
+    final deleteArmed = _deleteArmedSetId == set.id;
     final accent = AppColorPalette.color3;
     final radius = AppUiSizes.buttonRadius;
 
@@ -1039,13 +1036,22 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
           ),
         SizedBox(
           width: 40,
-          child: Checkbox(
-            value: set.isCompleted,
-            activeColor: accent,
-            onChanged: (value) {
-              _toggleSetCompletion(exercise, index);
-            },
-          ),
+          child: deleteArmed
+              ? IconButton(
+                  tooltip: 'Delete set',
+                  onPressed: () => _deleteSet(exercise, index),
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                )
+              : Checkbox(
+                  value: set.isCompleted,
+                  activeColor: accent,
+                  onChanged: (value) {
+                    _toggleSetCompletion(exercise, index);
+                  },
+                ),
         ),
       ],
     );
@@ -1058,11 +1064,22 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
         elevation: 0,
         child: InkWell(
           onTap: () => _selectSet(exercise.id, index),
+          onLongPress: () {
+            HapticFeedback.mediumImpact();
+            setState(() {
+              _deleteArmedSetId = deleteArmed ? null : set.id;
+            });
+          },
           borderRadius: BorderRadius.circular(radius),
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: AppColorPalette.grey300, width: 1),
+              border: Border.all(
+                color: deleteArmed
+                    ? Theme.of(context).colorScheme.error
+                    : AppColorPalette.grey300,
+                width: 1,
+              ),
             ),
             child: IntrinsicHeight(
               child: Row(
@@ -1240,11 +1257,26 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
   }
 
   void _selectSet(String exerciseId, int index) {
-    if (_selectedSetIndex[exerciseId] == index) return;
+    final disarm = _deleteArmedSetId != null;
+    if (_selectedSetIndex[exerciseId] == index && !disarm) return;
     setState(() {
+      _deleteArmedSetId = null;
       _selectedSetIndex[exerciseId] = index;
     });
     unawaited(_persistSnapshot());
+  }
+
+  void _deleteSet(ExerciseModel exercise, int index) {
+    final sets = _exerciseSets[exercise.id];
+    if (sets == null || index < 0 || index >= sets.length) return;
+    setState(() {
+      sets.removeAt(index);
+      _deleteArmedSetId = null;
+      _completedSets[exercise.id] = sets.where((s) => s.isCompleted).length;
+      _fieldEpoch[exercise.id] = (_fieldEpoch[exercise.id] ?? 0) + 1;
+      _selectFirstIncompleteSet(exercise.id);
+    });
+    unawaited(_persistSnapshot(immediate: true));
   }
 
   void _scheduleFieldPersist() {
@@ -1679,7 +1711,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
         borderRadius: BorderRadius.circular(radius),
         child: Container(
           constraints: const BoxConstraints(minWidth: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(radius),
             border: Border.all(
@@ -1689,18 +1721,49 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                '${index + 1}',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: isSelected
-                      ? AppColorPalette.white
-                      : done
-                      ? accent
-                      : AppColorPalette.grey800,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${index + 1}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: isSelected
+                          ? AppColorPalette.white
+                          : done
+                          ? accent
+                          : AppColorPalette.grey800,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: AppColorPalette.white,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: WorkoutIconWidget(
+                        key: ValueKey(
+                          'swap_icon_${exercise.id}_${exercise.imageUrl}',
+                        ),
+                        imageUrl: exercise.imageUrl,
+                        size: 24,
+                        backgroundColor: AppColorPalette.white,
+                        placeholder: Icon(
+                          _getMuscleGroupIcon(exercise.muscleGroup),
+                          size: 16,
+                          color: accent,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
+              const SizedBox(height: 2),
               SizedBox(
                 width: 56,
                 child: Text(
@@ -1788,6 +1851,14 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
       max = pr;
     }
     return max;
+  }
+
+  void _onExerciseSwipe(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 300) return;
+    final next = _currentExerciseIndex + (velocity < 0 ? 1 : -1);
+    if (next < 0 || next >= widget.exercises.length) return;
+    _goToExercise(next);
   }
 
   void _goToExercise(int index) {
@@ -2210,8 +2281,8 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     );
   }
 
-  /// Set palette color for journal grouping; null means use theme primary.
-  String? _workoutGroupingAccentHex() {
+  /// The working set this session was started from, if any.
+  WorkoutSetCategoryModel? _workingSet() {
     final setId =
         widget.session.additionalData['setCategoryId'] as String? ??
         widget.session.routineId;
@@ -2219,13 +2290,54 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     for (final set in Hive.box<WorkoutSetCategoryModel>(
       'workoutSetCategories',
     ).values) {
-      if (set.id == setId) {
-        return AppColorPalette.colorToHex(
-          AppColorPalette.colorForSetPosition(set.position),
-        );
-      }
+      if (set.id == setId) return set;
     }
     return null;
+  }
+
+  /// Set palette color for journal grouping; null means use theme primary.
+  String? _workoutGroupingAccentHex() {
+    final set = _workingSet();
+    if (set == null) return null;
+    return AppColorPalette.colorToHex(
+      AppColorPalette.colorForSetPosition(set.position),
+    );
+  }
+
+  /// Numbered color badge for the working set (same look as the set list).
+  Widget? _buildWorkingSetBadge() {
+    final set = _workingSet();
+    if (set == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(right: 10),
+      child: Tooltip(
+        message: set.name,
+        child: Container(
+          width: 32,
+          height: 32,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColorPalette.colorForSetPosition(set.position),
+            borderRadius: BorderRadius.circular(AppUiSizes.buttonRadius),
+            border: Border.all(color: AppColorPalette.white, width: 1.5),
+          ),
+          child: Text(
+            '${set.position + 1}',
+            style: TextStyle(
+              color: AppColorPalette.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _formatClock(DateTime time) {
+    final local = time.toLocal();
+    return '${local.hour.toString().padLeft(2, '0')}:'
+        '${local.minute.toString().padLeft(2, '0')}';
   }
 
   Future<void> _endWorkout({bool shouldNavigate = true}) async {

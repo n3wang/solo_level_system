@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/widgets/common/settings_rect_chip.dart';
 
-/// Shared stats time window for Focus / Workouts / Overview collectibles.
+/// Shared stats time window for Focus / Workouts / Collection collectibles.
 enum StatsPeriod {
   today('Today'),
   week('Week'),

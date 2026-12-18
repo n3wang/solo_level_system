@@ -110,11 +110,13 @@ class CollectibleCardTile extends StatelessWidget {
           ),
           Text(
             card.title,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 11,
+              height: 1.15,
+            ),
           ),
           const SizedBox(height: AppUiSizes.xxs),
           Row(

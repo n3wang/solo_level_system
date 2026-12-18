@@ -1,25 +1,21 @@
 // lib/screens/analytics_screen.dart
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:solo_level_system/config/app_environment.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/constants/collectible_card_layout.dart';
-import 'package:solo_level_system/constants/heatmap_layout.dart';
 import 'package:solo_level_system/models/enhanced_audio_model.dart';
 import 'package:solo_level_system/models/pomodoro_model.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
 import 'package:solo_level_system/models/workout_set_category_model.dart';
 import 'package:solo_level_system/models/project_model.dart';
 import 'package:solo_level_system/models/card_model.dart';
-import 'package:solo_level_system/models/motivation_points_transaction_model.dart';
 import 'package:solo_level_system/models/reward_model.dart';
 import 'package:solo_level_system/models/user_progress_model.dart';
 import 'package:solo_level_system/screens/cards_hub_screen.dart';
 import 'package:solo_level_system/screens/social_screen.dart';
 import 'package:solo_level_system/utils/card_repository.dart';
 import 'package:solo_level_system/utils/dev_data.dart';
-import 'package:solo_level_system/utils/motivation_points_service.dart';
 import 'package:solo_level_system/widgets/cards/collectible_card.dart';
 import 'package:solo_level_system/widgets/cards/create_reward_dialog.dart';
 import 'package:solo_level_system/widgets/pomodoro/session_recording_preview.dart';
@@ -28,7 +24,6 @@ import 'package:solo_level_system/widgets/common/settings_rect_chip.dart';
 import 'package:solo_level_system/widgets/common/stats_period_chips.dart';
 import 'package:solo_level_system/utils/stats_breakdown.dart';
 import 'package:solo_level_system/widgets/analytics/stacked_period_bar_chart.dart';
-import 'package:solo_level_system/widgets/character/character_stat_panel.dart';
 
 extension StringExtension on String {
   String capitalizeFirst() {
@@ -36,6 +31,8 @@ extension StringExtension on String {
     return this[0].toUpperCase() + substring(1);
   }
 }
+
+enum _ProgressData { focus, workouts }
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -48,19 +45,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   StatsPeriod _selectedPeriod = StatsPeriod.week;
-  late final Future<void> _overviewBoxesFuture;
-  bool _showCharacterStats = false;
+  _ProgressData _selectedProgressData = _ProgressData.focus;
+  late final Future<void> _collectionBoxesFuture;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
-    _overviewBoxesFuture = Future.wait([
-      _ensureBoxIsOpen<PomodoroModel>('pomodoros'),
-      _ensureBoxIsOpen<WorkoutSessionModel>('workoutSessions'),
+    _collectionBoxesFuture = Future.wait([
       _ensureBoxIsOpen<CardModel>('motivationItems'),
       _ensureBoxIsOpen<RewardModel>('rewards'),
       _ensureBoxIsOpen<UserProgressModel>('userProgress'),
@@ -78,11 +73,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     return Scaffold(
       appBar: StandardTabAppBar(
         controller: _tabController,
-        labels: const ['Overview', 'Cards', 'Focus', 'Workouts', 'Social'],
+        labels: const ['Collection', 'Progress', 'Social'],
         isScrollable: false,
       ),
-      floatingActionButton:
-          (_tabController.index == 0 || _tabController.index == 1)
+      floatingActionButton: _tabController.index == 0
           ? FloatingActionButton.extended(
               onPressed: () => showCreateRewardDialog(context),
               icon: const Icon(Icons.add),
@@ -91,7 +85,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           : null,
       body: Column(
         children: [
-          // Period picker on Focus/Workouts; Cards shows points; Overview has neither.
           if (_tabController.index == 1)
             Container(
               width: double.infinity,
@@ -99,30 +92,27 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                 horizontal: AppUiSizes.lg,
                 vertical: AppUiSizes.sm,
               ),
-              alignment: Alignment.centerLeft,
-              child: _buildMotivationPointsHeader(),
-            )
-          else if (_tabController.index == 2 || _tabController.index == 3)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppUiSizes.lg,
-                vertical: AppUiSizes.sm,
-              ),
-              child: StatsPeriodChips(
-                value: _selectedPeriod,
-                onChanged: (period) => setState(() => _selectedPeriod = period),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: StatsPeriodChips(
+                      value: _selectedPeriod,
+                      onChanged: (period) =>
+                          setState(() => _selectedPeriod = period),
+                    ),
+                  ),
+                  const SizedBox(width: AppUiSizes.md),
+                  _buildProgressDataSwitcher(),
+                ],
               ),
             ),
-          // Tab content
           Expanded(
             child: TabBarView(
               controller: _tabController,
               children: [
-                _buildOverviewTab(),
-                const CardsHubScreen(),
-                _buildFocusTab(),
-                _buildWorkoutsTab(),
+                _buildCollectionTab(),
+                _buildProgressTab(),
                 const SocialScreen(),
               ],
             ),
@@ -132,55 +122,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     );
   }
 
-  Widget _buildMotivationPointsHeader() {
-    if (!Hive.isBoxOpen('userProgress')) {
-      return const SizedBox.shrink();
-    }
-    final progressBox = Hive.box<UserProgressModel>('userProgress');
-    final txOpen = Hive.isBoxOpen('motivationPointsTransactions');
-
-    Widget buildLabel() {
-      final progress = progressBox.get('progress') ?? UserProgressModel();
-      final summary = MotivationPointsService.summary();
-      final scheme = Theme.of(context).colorScheme;
-      return Text(
-        '${progress.availablePoints} (+${summary.lastWeekEarned}/-${summary.lastWeekSpent} lw)',
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: scheme.primary,
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      );
-    }
-
-    if (!txOpen) {
-      return ValueListenableBuilder(
-        valueListenable: progressBox.listenable(),
-        builder: (_, __, ___) => buildLabel(),
-      );
-    }
-
-    final txBox = Hive.box<MotivationPointsTransactionModel>(
-      'motivationPointsTransactions',
-    );
-    return ValueListenableBuilder(
-      valueListenable: progressBox.listenable(),
-      builder: (_, __, ___) {
-        return ValueListenableBuilder(
-          valueListenable: txBox.listenable(),
-          builder: (_, __, ___) => buildLabel(),
-        );
-      },
-    );
-  }
-
-  Widget _buildOverviewTab() {
+  Widget _buildCollectionTab() {
     return FutureBuilder(
-      future: _overviewBoxesFuture,
+      future: _collectionBoxesFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return Center(child: CircularProgressIndicator());
+          return const Center(child: CircularProgressIndicator());
         }
 
         if (snapshot.hasError) {
@@ -188,82 +135,26 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         }
 
         return ValueListenableBuilder(
-          valueListenable: Hive.box<PomodoroModel>('pomodoros').listenable(),
-          builder: (context, pomodoroBox, _) {
+          valueListenable: Hive.box<CardModel>('motivationItems').listenable(),
+          builder: (context, motivationBox, _) {
             return ValueListenableBuilder(
-              valueListenable: Hive.box<WorkoutSessionModel>(
-                'workoutSessions',
-              ).listenable(),
-              builder: (context, workoutBox, _) {
-                return ValueListenableBuilder(
-                  valueListenable: Hive.box<CardModel>(
-                    'motivationItems',
-                  ).listenable(),
-                  builder: (context, motivationBox, _) {
-                    return ValueListenableBuilder(
-                      valueListenable: Hive.box<RewardModel>(
-                        'rewards',
-                      ).listenable(),
-                      builder: (context, rewardsBox, _) {
-                        final catalog = CardRepository.build(
-                          cards: motivationBox.values.toList(),
-                          rewards: rewardsBox.values.toList(),
-                        );
+              valueListenable: Hive.box<RewardModel>('rewards').listenable(),
+              builder: (context, rewardsBox, _) {
+                final catalog = CardRepository.build(
+                  cards: motivationBox.values.toList(),
+                  rewards: rewardsBox.values.toList(),
+                );
 
-                        return SingleChildScrollView(
-                          padding: const EdgeInsets.all(AppUiSizes.lg),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton.icon(
-                                  onPressed: () {
-                                    setState(
-                                      () => _showCharacterStats =
-                                          !_showCharacterStats,
-                                    );
-                                  },
-                                  icon: Icon(
-                                    _showCharacterStats
-                                        ? Icons.expand_less
-                                        : Icons.expand_more,
-                                  ),
-                                  label: Text(
-                                    _showCharacterStats
-                                        ? 'Hide stats'
-                                        : 'Show stats',
-                                  ),
-                                ),
-                              ),
-                              if (_showCharacterStats) ...[
-                                CharacterStatPanel(
-                                  cards: motivationBox.values.toList(),
-                                ),
-                                const SizedBox(height: AppUiSizes.xxl),
-                                _buildWeeklyOverview(
-                                  DevData.visibleOnly(
-                                    pomodoroBox.values,
-                                    idOf: (_) => null,
-                                    projectIdOf: (p) => p.project_id,
-                                  ),
-                                  DevData.visibleOnly(
-                                    workoutBox.values,
-                                    idOf: (s) => s.id,
-                                    tagsOf: (s) => s.tags,
-                                  ),
-                                ),
-                                const SizedBox(height: AppUiSizes.xxl),
-                              ],
-                              _OverviewNewCardsSection(catalog: catalog),
-                              // Extra space so FAB does not cover the last row.
-                              const SizedBox(height: 72),
-                            ],
-                          ),
-                        );
-                      },
-                    );
-                  },
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppUiSizes.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _CollectionNewCardsSection(catalog: catalog),
+                      // Extra space so FAB does not cover the last row.
+                      const SizedBox(height: 72),
+                    ],
+                  ),
                 );
               },
             );
@@ -271,6 +162,41 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         );
       },
     );
+  }
+
+  Widget _buildProgressDataSwitcher() {
+    return SegmentedButton<_ProgressData>(
+      segments: const [
+        ButtonSegment(
+          value: _ProgressData.focus,
+          icon: Icon(Icons.timer_outlined),
+          tooltip: 'Focus',
+        ),
+        ButtonSegment(
+          value: _ProgressData.workouts,
+          icon: Icon(Icons.fitness_center_outlined),
+          tooltip: 'Workouts',
+        ),
+      ],
+      selected: {_selectedProgressData},
+      showSelectedIcon: false,
+      style: const ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: AppUiSizes.md),
+        ),
+      ),
+      onSelectionChanged: (selection) {
+        setState(() => _selectedProgressData = selection.first);
+      },
+    );
+  }
+
+  Widget _buildProgressTab() {
+    return _selectedProgressData == _ProgressData.focus
+        ? _buildFocusTab()
+        : _buildWorkoutsTab();
   }
 
   Widget _buildFocusTab() {
@@ -389,237 +315,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
       },
     );
   }
-
-  Widget _buildWeeklyOverview(
-    List<PomodoroModel> pomodoros,
-    List<WorkoutSessionModel> workouts,
-  ) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    // Rolling 7 days ending today (oldest on the left, today on the right).
-    final days = List.generate(
-      7,
-      (index) => today.subtract(Duration(days: 6 - index)),
-    );
-
-    final samples = AppEnvironment.is_test
-        ? _testHeatmapSamplesForPastDays(today, dayCount: 25)
-        : const <DateTime, ({int focus, int workout})>{};
-
-    final focusMinutes = <int>[];
-    final workoutMinutes = <int>[];
-    for (final day in days) {
-      var focus = pomodoros
-          .where((p) => _isSameDay(p.startTime, day))
-          .fold<int>(0, (sum, p) => sum + p.minutesSpent);
-      var workout = workouts
-          .where((w) => w.isCompleted && _isSameDay(w.startTime, day))
-          .fold<int>(0, (sum, w) => sum + w.durationMinutes);
-
-      final sample = samples[day];
-      if (sample != null) {
-        if (focus == 0) focus = sample.focus;
-        if (workout == 0) workout = sample.workout;
-      }
-      focusMinutes.add(focus);
-      workoutMinutes.add(workout);
-    }
-
-    // workout = red/color1, focus = blue/color2 (matches mockup)
-    final workoutColor = AppColorPalette.color1;
-    final focusColor = AppColorPalette.color2;
-    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final layout = HeatmapLayout.forWidth(constraints.maxWidth);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: SizedBox(
-                width: layout.totalWidth,
-                child: Column(
-                  children: [
-                    _buildHeatmapRow(
-                      color: workoutColor,
-                      values: workoutMinutes,
-                      cellSize: layout.cellSize,
-                      gap: layout.gap,
-                    ),
-                    SizedBox(height: layout.gap),
-                    _buildHeatmapRow(
-                      color: focusColor,
-                      values: focusMinutes,
-                      cellSize: layout.cellSize,
-                      gap: layout.gap,
-                    ),
-                    const SizedBox(height: AppUiSizes.sm),
-                    Row(
-                      children: [
-                        for (var index = 0; index < days.length; index++) ...[
-                          if (index > 0) SizedBox(width: layout.gap),
-                          SizedBox(
-                            width: layout.cellSize,
-                            child: Column(
-                              children: [
-                                Text(
-                                  dayNames[days[index].weekday - 1],
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelMedium
-                                      ?.copyWith(
-                                        fontSize: AppColorPalette.fontSizeSmall,
-                                        fontWeight: index == days.length - 1
-                                            ? FontWeight.w700
-                                            : null,
-                                      ),
-                                ),
-                                Text(
-                                  '${days[index].month}/${days[index].day}',
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelSmall
-                                      ?.copyWith(
-                                        fontSize:
-                                            AppColorPalette.fontSizeXSmall,
-                                        color: AppColorPalette.textSecondary,
-                                        fontWeight: index == days.length - 1
-                                            ? FontWeight.w600
-                                            : null,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: AppUiSizes.md),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildMinutesLegendChip('workout', workoutColor),
-                const SizedBox(width: AppUiSizes.sm),
-                _buildMinutesLegendChip('focus', focusColor),
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  /// Deterministic sample focus/workout minutes for [dayCount] days ending
-  /// at [today] (inclusive), keyed by date-only [DateTime].
-  Map<DateTime, ({int focus, int workout})> _testHeatmapSamplesForPastDays(
-    DateTime today, {
-    int dayCount = 25,
-  }) {
-    final map = <DateTime, ({int focus, int workout})>{};
-    for (var i = 0; i < dayCount; i++) {
-      final day = today.subtract(Duration(days: i));
-      // Stable pseudo-random from day ordinal so hot reload stays consistent.
-      final seed = day.year * 10000 + day.month * 100 + day.day;
-      final focus = (seed * 7) % 5 == 0 ? 0 : 15 + (seed % 4) * 10;
-      final workout = (seed * 11) % 6 == 0 ? 0 : 20 + (seed % 5) * 10;
-      map[day] = (focus: focus, workout: workout);
-    }
-    return map;
-  }
-
-  Widget _buildHeatmapRow({
-    required Color color,
-    required List<int> values,
-    required double cellSize,
-    required double gap,
-  }) {
-    final maxMinutes = values.fold<int>(0, (m, v) => v > m ? v : m);
-
-    final cells = <Widget>[];
-    for (var index = 0; index < values.length; index++) {
-      if (index > 0) cells.add(SizedBox(width: gap));
-      final minutes = values[index];
-      // Relative to the strongest day in this visible row (0 when empty).
-      final intensity = maxMinutes <= 0 || minutes <= 0
-          ? 0.0
-          : (minutes / maxMinutes).clamp(0.0, 1.0);
-      cells.add(
-        _buildDayMinuteChip(
-          minutes > 0 ? '$minutes' : '',
-          color,
-          intensity: intensity,
-          size: cellSize,
-        ),
-      );
-    }
-    return Row(children: cells);
-  }
-
-  Widget _buildMinutesLegendChip(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(AppUiSizes.buttonRadius),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
-  /// [intensity] is 0–1 vs max minutes in the same row (day comparison).
-  /// Empty days render a muted square (GitHub-style contribution cell).
-  Widget _buildDayMinuteChip(
-    String value,
-    Color color, {
-    required double intensity,
-    required double size,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    final isEmpty = value.isEmpty;
-    // Floor so low days stay readable; ceiling keeps the hottest day strong.
-    final fill = isEmpty
-        ? scheme.onSurface.withValues(alpha: 0.08)
-        : color.withValues(alpha: 0.22 + (intensity * 0.68));
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: fill,
-        // Near-square GitHub cells use a tight radius.
-        borderRadius: BorderRadius.circular(3),
-      ),
-      child: isEmpty
-          ? null
-          : Text(
-              value,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: scheme.onSurface,
-                fontSize: size >= 36 ? 11 : 10,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-    );
-  }
-
-  bool _isSameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
 
   Widget _buildSessionAudioRecordingsCard(List<EnhancedAudioModel> audios) {
     final sorted = [...audios]
@@ -1363,18 +1058,19 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
 }
 
 /// New Cards filters + grid. Own [State] so period/type changes only blank
-/// this section — not the whole Overview (avoids FutureBuilder reload flash).
-class _OverviewNewCardsSection extends StatefulWidget {
+/// this section — not the whole Collection (avoids FutureBuilder reload flash).
+class _CollectionNewCardsSection extends StatefulWidget {
   final List<CatalogCard> catalog;
 
-  const _OverviewNewCardsSection({required this.catalog});
+  const _CollectionNewCardsSection({required this.catalog});
 
   @override
-  State<_OverviewNewCardsSection> createState() =>
-      _OverviewNewCardsSectionState();
+  State<_CollectionNewCardsSection> createState() =>
+      _CollectionNewCardsSectionState();
 }
 
-class _OverviewNewCardsSectionState extends State<_OverviewNewCardsSection> {
+class _CollectionNewCardsSectionState
+    extends State<_CollectionNewCardsSection> {
   String _filter = 'all';
   StatsPeriod _period = StatsPeriod.week;
 
@@ -1422,7 +1118,7 @@ class _OverviewNewCardsSectionState extends State<_OverviewNewCardsSection> {
         ? 'all'
         : _filter;
     if (effectiveFilter != _filter) {
-      // Sync quietly after this frame without cascading Overview reloads.
+      // Sync quietly after this frame without cascading Collection reloads.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _filter == effectiveFilter) return;
         setState(() => _filter = effectiveFilter);
@@ -1466,13 +1162,27 @@ class _OverviewNewCardsSectionState extends State<_OverviewNewCardsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'New Cards:',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: AppColorPalette.textSecondary),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'New Cards',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Card library',
+              icon: const Icon(Icons.grid_view),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const CardsHubScreen()),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: AppUiSizes.sm),
+        const SizedBox(height: AppUiSizes.xs),
         StatsPeriodChips(
           value: _period,
           onChanged: (period) => setState(() => _period = period),

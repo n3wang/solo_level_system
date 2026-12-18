@@ -9,9 +9,11 @@ import 'package:solo_level_system/models/user_progress_model.dart';
 import 'package:solo_level_system/utils/card_content_seed_service.dart';
 import 'package:solo_level_system/utils/card_repository.dart';
 import 'package:solo_level_system/utils/collectible_deck_seed_service.dart';
+import 'package:solo_level_system/utils/motivation_points_service.dart';
 import 'package:solo_level_system/utils/motivation_seed_service.dart';
 import 'package:solo_level_system/utils/reward_seed_service.dart';
 import 'package:solo_level_system/widgets/cards/collectible_card.dart';
+import 'package:solo_level_system/widgets/cards/create_reward_dialog.dart';
 import 'package:solo_level_system/widgets/common/help_button.dart';
 import 'package:solo_level_system/widgets/common/settings_rect_chip.dart';
 
@@ -63,6 +65,20 @@ class _CardsHubScreenState extends State<CardsHubScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Card Library')),
+      floatingActionButton: _isReady
+          ? FloatingActionButton.extended(
+              onPressed: () => showCreateRewardDialog(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Create'),
+            )
+          : null,
+      body: _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     if (!_isReady) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -73,109 +89,160 @@ class _CardsHubScreenState extends State<CardsHubScreen> {
     final rewardsBox = Hive.box<RewardModel>('rewards');
     final progressBox = Hive.box<UserProgressModel>('userProgress');
 
-    return ValueListenableBuilder(
-      valueListenable: txBox.listenable(),
-      builder: (context, Box<MotivationPointsTransactionModel> _, __) {
-        return ValueListenableBuilder(
-          valueListenable: motivationBox.listenable(),
-          builder: (context, Box<CardModel> itemBox, __) {
-            return ValueListenableBuilder(
-              valueListenable: rewardsBox.listenable(),
-              builder: (context, Box<RewardModel> rewardBox, __) {
-                return ValueListenableBuilder(
-                  valueListenable: progressBox.listenable(),
-                  builder: (context, Box<UserProgressModel> userBox, __) {
-                    final userProgress =
-                        userBox.get('progress') ?? UserProgressModel();
-                    final cards = CardRepository.build(
-                      cards: itemBox.values.toList(),
-                      rewards: rewardBox.values.toList(),
-                    );
-                    final visible = cards.where(_isVisible).toList()
-                      ..sort((a, b) {
-                        final byBookmark =
-                            CardRepository.compareBookmarkedFirst(a, b);
-                        if (byBookmark != 0) return byBookmark;
-                        return a.title.compareTo(b.title);
-                      });
+    return Column(
+      children: [
+        _buildMotivationPointsHeader(),
+        Expanded(
+          child: ValueListenableBuilder(
+            valueListenable: txBox.listenable(),
+            builder: (context, Box<MotivationPointsTransactionModel> _, __) {
+              return ValueListenableBuilder(
+                valueListenable: motivationBox.listenable(),
+                builder: (context, Box<CardModel> itemBox, __) {
+                  return ValueListenableBuilder(
+                    valueListenable: rewardsBox.listenable(),
+                    builder: (context, Box<RewardModel> rewardBox, __) {
+                      return ValueListenableBuilder(
+                        valueListenable: progressBox.listenable(),
+                        builder: (context, Box<UserProgressModel> userBox, __) {
+                          final userProgress =
+                              userBox.get('progress') ?? UserProgressModel();
+                          final cards = CardRepository.build(
+                            cards: itemBox.values.toList(),
+                            rewards: rewardBox.values.toList(),
+                          );
+                          final visible = cards.where(_isVisible).toList()
+                            ..sort((a, b) {
+                              final byBookmark =
+                                  CardRepository.compareBookmarkedFirst(a, b);
+                              if (byBookmark != 0) return byBookmark;
+                              return a.title.compareTo(b.title);
+                            });
 
-                    final hasBookmarked = _hasBookmarkedCards(cards);
+                          final hasBookmarked = _hasBookmarkedCards(cards);
 
-                    return Stack(
-                      children: [
-                        Column(
-                          children: [
-                            _buildFilters(hasBookmarked: hasBookmarked),
-                            Expanded(
-                              child: visible.isEmpty
-                                  ? Center(
-                                      child: Text(
-                                        'No cards for this filter yet',
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodyMedium,
-                                      ),
-                                    )
-                                  : LayoutBuilder(
-                                      builder: (context, constraints) {
-                                        final width = constraints.maxWidth;
-                                        final crossAxisCount = width >= 700
-                                            ? 5
-                                            : width >= 520
-                                            ? 4
-                                            : 3;
-                                        return GridView.builder(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            AppUiSizes.lg,
-                                            AppUiSizes.lg,
-                                            AppUiSizes.lg,
-                                            88,
-                                          ),
-                                          gridDelegate:
-                                              SliverGridDelegateWithFixedCrossAxisCount(
-                                                crossAxisCount: crossAxisCount,
-                                                crossAxisSpacing:
-                                                    AppUiSizes.md,
-                                                mainAxisSpacing: AppUiSizes.md,
-                                                childAspectRatio:
-                                                    CollectibleCardLayout
-                                                        .aspectRatio,
-                                              ),
-                                          itemCount: visible.length,
-                                          itemBuilder: (context, index) {
-                                            final card = visible[index];
-                                            return CollectibleCardTile(
-                                              card: card,
-                                              availablePoints: userProgress
-                                                  .availablePoints,
-                                              onTap: () =>
-                                                  showCollectibleCardDetail(
-                                                    context: context,
+                          return Stack(
+                            children: [
+                              Column(
+                                children: [
+                                  _buildFilters(hasBookmarked: hasBookmarked),
+                                  Expanded(
+                                    child: visible.isEmpty
+                                        ? Center(
+                                            child: Text(
+                                              'No cards for this filter yet',
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.bodyMedium,
+                                            ),
+                                          )
+                                        : LayoutBuilder(
+                                            builder: (context, constraints) {
+                                              final width =
+                                                  constraints.maxWidth;
+                                              final crossAxisCount =
+                                                  width >= 700
+                                                  ? 5
+                                                  : width >= 520
+                                                  ? 4
+                                                  : 3;
+                                              return GridView.builder(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                      AppUiSizes.lg,
+                                                      AppUiSizes.lg,
+                                                      AppUiSizes.lg,
+                                                      88,
+                                                    ),
+                                                gridDelegate:
+                                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                                      crossAxisCount:
+                                                          crossAxisCount,
+                                                      crossAxisSpacing:
+                                                          AppUiSizes.md,
+                                                      mainAxisSpacing:
+                                                          AppUiSizes.md,
+                                                      childAspectRatio:
+                                                          CollectibleCardLayout
+                                                              .aspectRatio,
+                                                    ),
+                                                itemCount: visible.length,
+                                                itemBuilder: (context, index) {
+                                                  final card = visible[index];
+                                                  return CollectibleCardTile(
                                                     card: card,
-                                                    userProgress: userProgress,
-                                                  ),
-                                            );
-                                          },
-                                        );
-                                      },
-                                    ),
-                            ),
-                          ],
-                        ),
-                        const Positioned(
-                          left: AppUiSizes.lg,
-                          bottom: AppUiSizes.lg,
-                          child: HelpButton(screenKey: 'motivation_hub'),
-                        ),
-                      ],
-                    );
-                  },
-                );
-              },
-            );
-          },
-        );
-      },
+                                                    availablePoints:
+                                                        userProgress
+                                                            .availablePoints,
+                                                    onTap: () =>
+                                                        showCollectibleCardDetail(
+                                                          context: context,
+                                                          card: card,
+                                                          userProgress:
+                                                              userProgress,
+                                                        ),
+                                                  );
+                                                },
+                                              );
+                                            },
+                                          ),
+                                  ),
+                                ],
+                              ),
+                              const Positioned(
+                                left: AppUiSizes.lg,
+                                bottom: AppUiSizes.lg,
+                                child: HelpButton(screenKey: 'motivation_hub'),
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMotivationPointsHeader() {
+    final progressBox = Hive.box<UserProgressModel>('userProgress');
+    final txBox = Hive.box<MotivationPointsTransactionModel>(
+      'motivationPointsTransactions',
+    );
+
+    Widget buildLabel() {
+      final progress = progressBox.get('progress') ?? UserProgressModel();
+      final summary = MotivationPointsService.summary();
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppUiSizes.lg,
+          vertical: AppUiSizes.sm,
+        ),
+        alignment: Alignment.centerLeft,
+        child: Text(
+          '${progress.availablePoints} (+${summary.lastWeekEarned}/-${summary.lastWeekSpent} lw)',
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+
+    return ValueListenableBuilder(
+      valueListenable: progressBox.listenable(),
+      builder: (_, __, ___) => ValueListenableBuilder(
+        valueListenable: txBox.listenable(),
+        builder: (_, __, ___) => buildLabel(),
+      ),
     );
   }
 
@@ -203,7 +270,8 @@ class _CardsHubScreenState extends State<CardsHubScreen> {
     // If bookmark filter is selected but no bookmarked cards exist, reset to first type
     if (_typeFilter == kCollectibleBookmarkFilter && !hasBookmarked) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _typeFilter = kCollectibleTypeFilters.first);
+        if (mounted)
+          setState(() => _typeFilter = kCollectibleTypeFilters.first);
       });
     }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
+import 'package:solo_level_system/constants/collectible_card_layout.dart';
 import 'package:solo_level_system/utils/card_repository.dart';
 import 'package:solo_level_system/widgets/cards/collectible_card_meta.dart';
 
@@ -36,14 +37,17 @@ class CollectibleCardTitlePill extends StatelessWidget {
             Theme.of(context).textTheme.labelSmall?.copyWith(
               color: emphasis ? Colors.black87 : Colors.white,
               fontWeight: FontWeight.w700,
+              fontSize: 11,
+              height: 1.1,
             ),
       ),
     );
   }
 }
 
-/// Cost / owned label. Set [overArt] on full-bleed tiles so the number sits
-/// on the image with no pill background.
+/// Cost on a locked tile. Owned cards show nothing here: their copy count
+/// sits with the status icons ([CollectibleCardStatusIcons]).
+/// Set [overArt] on full-bleed tiles so the text reads on the image.
 class CollectibleCardPointsLabel extends StatelessWidget {
   final CatalogCard card;
   final bool canAfford;
@@ -59,16 +63,14 @@ class CollectibleCardPointsLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = card.isAcquired
-        ? (overArt ? Colors.white : scheme.onSurface.withValues(alpha: 0.65))
-        : canAfford
-        ? scheme.primary
-        : scheme.error;
+    if (card.isAcquired) return const SizedBox.shrink();
+    final color = canAfford ? scheme.primary : scheme.error;
     return Text(
       collectibleCardPointsText(card),
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
         color: color,
         fontWeight: FontWeight.w700,
+        fontSize: 10,
         shadows: overArt
             ? const [
                 Shadow(
@@ -78,6 +80,41 @@ class CollectibleCardPointsLabel extends StatelessWidget {
                 ),
               ]
             : null,
+      ),
+    );
+  }
+}
+
+/// Tiny trading-card silhouette (catalog ratio) with the copy count inside.
+class _CopyCardMark extends StatelessWidget {
+  final int count;
+  final Color color;
+
+  const _CopyCardMark({required this.count, required this.color});
+
+  // Sized to sit beside the 16px category icon.
+  static const double _width = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final height = _width / CollectibleCardLayout.aspectRatio;
+    return Container(
+      width: _width,
+      height: height,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(1.5),
+        border: Border.all(color: color, width: 1),
+      ),
+      child: Text(
+        '$count',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: color,
+          fontSize: count >= 10 ? 6 : 7,
+          fontWeight: FontWeight.w800,
+          height: 1,
+        ),
       ),
     );
   }
@@ -114,6 +151,11 @@ class CollectibleCardStatusIcons extends StatelessWidget {
         ),
       if (card.isBookmarked)
         Icon(Icons.bookmark, size: 14, color: scheme.primary),
+      if (card.isAcquired)
+        _CopyCardMark(
+          count: card.acquisitionCount < 1 ? 1 : card.acquisitionCount,
+          color: scheme.onSurface.withValues(alpha: 0.6),
+        ),
     ];
     if (icons.isEmpty) return const SizedBox.shrink();
 

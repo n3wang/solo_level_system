@@ -190,7 +190,10 @@ class JournalService {
   static List<JournalEntryModel> openTasksBefore(DateTime day) {
     if (!Hive.isBoxOpen(boxName)) return const [];
     final start = dayOnly(day);
-    return Hive.box<JournalEntryModel>(boxName).values
+    // Dedupe before filtering so the same copy is chosen as in the day feed.
+    return _withoutFocusmateDuplicates(
+      Hive.box<JournalEntryModel>(boxName).values,
+    )
         .where(
           (e) => isTask(e) && !isTaskDone(e) && e.createdAt.isBefore(start),
         )
@@ -225,7 +228,9 @@ class JournalService {
   static Map<String, List<JournalEntryModel>> entriesGroupedByDay() {
     if (!Hive.isBoxOpen(boxName)) return const {};
     final grouped = <String, List<JournalEntryModel>>{};
-    for (final entry in Hive.box<JournalEntryModel>(boxName).values) {
+    for (final entry in _withoutFocusmateDuplicates(
+      Hive.box<JournalEntryModel>(boxName).values,
+    )) {
       grouped.putIfAbsent(dayKey(entry.createdAt), () => []).add(entry);
     }
     for (final list in grouped.values) {
@@ -251,7 +256,7 @@ class JournalService {
   }
 
   /// Display title: `[f2-25] ERPNext project` / `[w2] Lower Body Gym`
-  /// Focusmate: `[f2-50] Focusmate · 50 min · with Alex · finish API docs`
+  /// Focusmate: `[f2-50] Focusmate 14:30 · 50 min · with Alex · finish API docs`
   static String formatSessionTitle(JournalEntryModel session) {
     final ordinal = sessionOrdinalOf(session);
     final name = (session.projectName ?? '').trim().isNotEmpty
@@ -270,8 +275,11 @@ class JournalService {
       final fmTitle = (session.metadata[focusmateTitleKey] as String?)?.trim();
       final partners = focusmatePartnerNamesOf(session);
       final durationLabel = inProgress ? '…' : '$mins min';
+      final local = session.createdAt.toLocal();
+      final startedAt = '${local.hour.toString().padLeft(2, '0')}:'
+          '${local.minute.toString().padLeft(2, '0')}';
       final bits = <String>[
-        '[f$ordinal-$minsPart] Focusmate',
+        '[f$ordinal-$minsPart] Focusmate $startedAt',
         durationLabel,
         if (partners.isNotEmpty) 'with ${partners.join(', ')}',
         if (name.isNotEmpty && name != 'Focus session') name,
@@ -401,13 +409,79 @@ class JournalService {
   /// Journal session (or task) already written for this Focusmate session.
   static JournalEntryModel? findByFocusmateSessionId(String sessionId) {
     if (sessionId.isEmpty || !Hive.isBoxOpen(boxName)) return null;
+    JournalEntryModel? session;
     JournalEntryModel? task;
     for (final entry in Hive.box<JournalEntryModel>(boxName).values) {
       if (focusmateSessionIdOf(entry) != sessionId) continue;
-      if (entry.isSession) return entry;
-      task ??= entry;
+      if (entry.isSession) {
+        session = _preferFocusmateEntry(session, entry);
+      } else {
+        task = _preferFocusmateEntry(task, entry);
+      }
     }
-    return task;
+    return session ?? task;
+  }
+
+  /// Stable journal id for an imported Focusmate session (or its task line).
+  /// Every device and every overlapping sync pass derives the same id, so the
+  /// account sync merges them into one record instead of stacking copies.
+  static String focusmateJournalId(String sessionId, {bool task = false}) =>
+      'focusmate_$sessionId${task ? '_task' : ''}';
+
+  /// Of two entries for the same Focusmate session, the one to keep: the
+  /// stable id if present, else the oldest.
+  static JournalEntryModel _preferFocusmateEntry(
+    JournalEntryModel? current,
+    JournalEntryModel candidate,
+  ) {
+    if (current == null) return candidate;
+    final fmId = focusmateSessionIdOf(candidate) ?? '';
+    final stable = candidate.isSession
+        ? focusmateJournalId(fmId)
+        : focusmateJournalId(fmId, task: true);
+    if (current.id == stable) return current;
+    if (candidate.id == stable) return candidate;
+    final byTime = candidate.createdAt.compareTo(current.createdAt);
+    if (byTime != 0) return byTime < 0 ? candidate : current;
+    return candidate.id.compareTo(current.id) < 0 ? candidate : current;
+  }
+
+  /// Hides extra copies of imported Focusmate sessions (and their task
+  /// lines) left by older builds that could import the same session twice.
+  /// Filtering on read is deliberate: account sync has no deletes, so a
+  /// removed copy would come back on the next pull.
+  static List<JournalEntryModel> _withoutFocusmateDuplicates(
+    Iterable<JournalEntryModel> entries,
+  ) {
+    final keptSessions = <String, JournalEntryModel>{};
+    final keptTasks = <String, JournalEntryModel>{};
+    for (final e in entries) {
+      final fmId = focusmateSessionIdOf(e);
+      if (fmId == null || !e.isSession) continue;
+      keptSessions[fmId] = _preferFocusmateEntry(keptSessions[fmId], e);
+    }
+    for (final e in entries) {
+      final fmId = focusmateSessionIdOf(e);
+      if (fmId == null || e.isSession) continue;
+      final current = keptTasks[fmId];
+      final parentId = keptSessions[fmId]?.id;
+      // Keep the task line that hangs off the kept session.
+      final currentOnKept =
+          current != null && parentSessionIdOf(current) == parentId;
+      final candidateOnKept = parentSessionIdOf(e) == parentId;
+      if (current == null || (candidateOnKept && !currentOnKept)) {
+        keptTasks[fmId] = e;
+      } else if (candidateOnKept == currentOnKept) {
+        keptTasks[fmId] = _preferFocusmateEntry(current, e);
+      }
+    }
+    if (keptSessions.isEmpty && keptTasks.isEmpty) return entries.toList();
+    return entries.where((e) {
+      final fmId = focusmateSessionIdOf(e);
+      if (fmId == null) return true;
+      final kept = e.isSession ? keptSessions[fmId] : keptTasks[fmId];
+      return identical(kept, e);
+    }).toList();
   }
 
   /// Creates (or returns) an in-progress workout journal session so notes can
@@ -510,6 +584,7 @@ class JournalService {
   }
 
   static Future<JournalEntryModel> addText({
+    String? id,
     required String text,
     String source = 'free',
     String? parentSessionId,
@@ -522,7 +597,7 @@ class JournalService {
       throw ArgumentError('Journal text cannot be empty');
     }
     final entry = JournalEntryModel(
-      id: _newId(),
+      id: id ?? _newId(),
       type: 'text',
       createdAt: createdAt ?? DateTime.now(),
       text: trimmed,
@@ -761,6 +836,7 @@ class JournalService {
   }
 
   static Future<JournalEntryModel> addSessionCompleted({
+    String? id,
     required int minutes,
     String? projectName,
     String source = 'focus',
@@ -799,7 +875,7 @@ class JournalService {
         focusmateTitleKey: focusmateTitle.trim(),
     };
     final entry = JournalEntryModel(
-      id: _newId(),
+      id: id ?? _newId(),
       type: 'session',
       createdAt: at,
       projectName: trimmedName,
@@ -944,13 +1020,11 @@ class JournalService {
     final box = Hive.box<JournalEntryModel>(boxName);
     final start = DateTime(day.year, day.month, day.day);
     final end = start.add(const Duration(days: 1));
-    final entries =
-        box.values
-            .where(
-              (e) => !e.createdAt.isBefore(start) && e.createdAt.isBefore(end),
-            )
-            .toList()
-          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final entries = _withoutFocusmateDuplicates(
+      box.values.where(
+        (e) => !e.createdAt.isBefore(start) && e.createdAt.isBefore(end),
+      ),
+    )..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     return entries;
   }
 

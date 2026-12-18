@@ -670,9 +670,11 @@ class _CollectibleCardDetailDialogState
                 card.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  height: 1.15,
+                ),
               ),
               if (revealed &&
                   !widget.hideCatalogFacts &&
@@ -886,9 +888,11 @@ class _CollectibleCardDetailDialogState
 
   Widget _buildCompactFacts(ColorScheme scheme) {
     final muted = scheme.onSurface.withValues(alpha: 0.72);
-    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
+    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
       color: muted,
       fontWeight: FontWeight.w600,
+      fontSize: 11,
+      height: 1.15,
     );
 
     Widget row(IconData icon, String label, String value) {
