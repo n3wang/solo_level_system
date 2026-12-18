@@ -51,27 +51,27 @@ class CollectibleCardTile extends StatelessWidget {
     final locked = !card.isAcquired && !artOnly;
 
     final face = fullBleed
-          ? _buildFullBleedFace(
-              context,
-              scheme: scheme,
-              radius: radius,
-              revealed: revealed,
-              canAfford: canAfford,
-            )
-          : (revealed && hasPaintedArt && !card.isProgram)
-          ? _buildTopArtFace(
-              context,
-              scheme: scheme,
-              radius: radius,
-              canAfford: canAfford,
-            )
-          : _buildSquareFace(
-              context,
-              scheme: scheme,
-              radius: radius,
-              revealed: revealed,
-              canAfford: canAfford,
-            );
+        ? _buildFullBleedFace(
+            context,
+            scheme: scheme,
+            radius: radius,
+            revealed: revealed,
+            canAfford: canAfford,
+          )
+        : (revealed && hasPaintedArt && !card.isProgram)
+        ? _buildTopArtFace(
+            context,
+            scheme: scheme,
+            radius: radius,
+            canAfford: canAfford,
+          )
+        : _buildSquareFace(
+            context,
+            scheme: scheme,
+            radius: radius,
+            revealed: revealed,
+            canAfford: canAfford,
+          );
 
     return InkWell(
       borderRadius: radius,
@@ -189,7 +189,9 @@ class CollectibleCardTile extends StatelessWidget {
       padding: const EdgeInsets.all(AppUiSizes.xs),
       decoration: BoxDecoration(
         borderRadius: radius,
-        border: outline == BorderSide.none ? null : Border.fromBorderSide(outline),
+        border: outline == BorderSide.none
+            ? null
+            : Border.fromBorderSide(outline),
         color: scheme.surface,
       ),
       child: Column(
@@ -208,21 +210,21 @@ class CollectibleCardTile extends StatelessWidget {
             child: !revealed
                 ? const SizedBox.shrink()
                 : LayoutBuilder(
-              builder: (context, constraints) {
-                final artSize = CollectibleCardLayout.artSizeForWidth(
-                  constraints.maxWidth,
-                  maxHeight: constraints.maxHeight,
-                );
-                return Center(
-                  child: CollectibleCardArt(
-                    card: card,
-                    size: artSize,
-                    overrideLocalImagePath: overrideLocalImagePath,
-                    revealContents: revealed,
+                    builder: (context, constraints) {
+                      final artSize = CollectibleCardLayout.artSizeForWidth(
+                        constraints.maxWidth,
+                        maxHeight: constraints.maxHeight,
+                      );
+                      return Center(
+                        child: CollectibleCardArt(
+                          card: card,
+                          size: artSize,
+                          overrideLocalImagePath: overrideLocalImagePath,
+                          revealContents: revealed,
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
           Text(
             card.title,
@@ -321,4 +323,56 @@ class CollectibleCardTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dashed rounded-rectangle outline for locked (not yet acquired) cards.
+class _DashedRRectPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+  final double strokeWidth;
+  final double dash;
+  final double gap;
+
+  const _DashedRRectPainter({
+    required this.color,
+    required this.radius,
+    this.strokeWidth = 1,
+    this.dash = 4,
+    this.gap = 3,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final inset = strokeWidth / 2;
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        inset,
+        inset,
+        size.width - strokeWidth,
+        size.height - strokeWidth,
+      ),
+      Radius.circular(radius),
+    );
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    final path = Path()..addRRect(rrect);
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = (distance + dash).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRRectPainter old) =>
+      old.color != color ||
+      old.radius != radius ||
+      old.strokeWidth != strokeWidth ||
+      old.dash != dash ||
+      old.gap != gap;
 }
