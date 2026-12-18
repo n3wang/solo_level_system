@@ -23,7 +23,6 @@ class CardContentSeedService {
   static const String _roomsYaml = 'assets/data/rooms.yml';
   static const String _iconDir = 'assets/images/icon/workout_icons_sliced';
 
-
   static Future<void> ensureSeeded() async {
     if (!Hive.isBoxOpen(_boxName)) {
       await Hive.openBox<CardModel>(_boxName);
@@ -94,11 +93,12 @@ class CardContentSeedService {
         if (exercisesBox != null) {
           for (final item in program.workoutOrder) {
             if (exerciseImages.length >= 3) break;
-            final exercise = exercisesBox.get(item.workoutId) ??
+            final exercise =
+                exercisesBox.get(item.workoutId) ??
                 exercisesBox.values.cast<ExerciseModel?>().firstWhere(
-                      (ex) => ex?.id == item.workoutId,
-                      orElse: () => null,
-                    );
+                  (ex) => ex?.id == item.workoutId,
+                  orElse: () => null,
+                );
             if (exercise == null) continue;
             final name = exercise.name.toLowerCase();
             if (name == 'break' || name == 'rest') continue;
@@ -402,6 +402,22 @@ class CardContentSeedService {
     }
 
     backfill('imageAsset');
+    // Music covers are assigned by LofiService and can change (e.g. when
+    // covers are spread out or new album art ships): keep seeded music
+    // cards in step instead of only filling empty art.
+    final nextImage = card.metadata['imageAsset'];
+    if (card.cardType == CardType.music &&
+        nextImage is String &&
+        nextImage.startsWith('assets/images/album/') &&
+        existing.metadata['imageAsset'] != nextImage) {
+      final cur = existing.metadata['imageAsset'];
+      if (cur == null ||
+          (cur is String &&
+              (cur.isEmpty || cur.startsWith('assets/images/album/')))) {
+        nextMeta['imageAsset'] = nextImage;
+        changed = true;
+      }
+    }
     backfill('visuals');
     backfill('trackRegex');
     backfill('bundledMusicCount');

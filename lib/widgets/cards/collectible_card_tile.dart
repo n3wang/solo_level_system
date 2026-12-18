@@ -76,8 +76,12 @@ class CollectibleCardTile extends StatelessWidget {
     required bool revealed,
     required bool canAfford,
   }) {
+    // Owned cards have no cost to show; skip the empty footer row so the
+    // title gets the space.
+    final showDuration = card.isProgram && card.durationSeconds > 0;
+    final showFooter = showDuration || !card.isAcquired;
     return Container(
-      padding: const EdgeInsets.all(AppUiSizes.sm),
+      padding: const EdgeInsets.all(AppUiSizes.xs),
       decoration: BoxDecoration(
         borderRadius: radius,
         border: Border.all(color: scheme.outline.withValues(alpha: 0.6)),
@@ -114,33 +118,35 @@ class CollectibleCardTile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               fontWeight: FontWeight.w700,
-              fontSize: 11,
+              fontSize: CollectibleCardLayout.tileTitleFontSize,
               height: 1.15,
             ),
           ),
-          const SizedBox(height: AppUiSizes.xxs),
-          Row(
-            children: [
-              if (card.isProgram && card.durationSeconds > 0) ...[
-                Icon(
-                  Icons.timer_outlined,
-                  size: 12,
-                  color: scheme.primary.withValues(alpha: 0.8),
-                ),
-                const SizedBox(width: 2),
-                Text(
-                  card.formattedDuration,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.primary.withValues(alpha: 0.8),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 10,
+          if (showFooter) ...[
+            const SizedBox(height: AppUiSizes.xxs),
+            Row(
+              children: [
+                if (showDuration) ...[
+                  Icon(
+                    Icons.timer_outlined,
+                    size: 10,
+                    color: scheme.onSurface.withValues(alpha: 0.6),
                   ),
-                ),
+                  const SizedBox(width: 2),
+                  Text(
+                    card.formattedDuration,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurface.withValues(alpha: 0.6),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 9,
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                CollectibleCardPointsLabel(card: card, canAfford: canAfford),
               ],
-              const Spacer(),
-              CollectibleCardPointsLabel(card: card, canAfford: canAfford),
-            ],
-          ),
+            ),
+          ],
         ],
       ),
     );
@@ -187,7 +193,17 @@ class CollectibleCardTile extends StatelessWidget {
               bottom: AppUiSizes.xs,
               child: Row(
                 children: [
-                  Flexible(child: CollectibleCardTitlePill(card.title)),
+                  Flexible(
+                    child: CollectibleCardTitlePill(
+                      card.title,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: CollectibleCardLayout.tileTitleFontSize,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: AppUiSizes.xs),
                   CollectibleCardPointsLabel(
                     card: card,

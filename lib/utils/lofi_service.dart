@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:yaml/yaml.dart';
 import '../models/lofi_track.dart';
@@ -5,7 +6,10 @@ import '../models/lofi_track.dart';
 class LofiService {
   static const String _mappingPath = 'assets/data/lofi_tracks.yml';
 
-  /// Bundled looping covers (PNG refs in the mapping can be absent from the repo).
+  static const String _albumDir = 'assets/images/';
+  static const String _albumFolder = 'album/';
+
+  /// Fallback cover pool when the asset manifest can't be read.
   static const List<String> _bundledGifCovers = [
     'album/lab_1.gif',
     'album/lab_2.gif',
@@ -61,12 +65,11 @@ class LofiService {
     try {
       final yamlData = loadYaml(await rootBundle.loadString(_mappingPath));
       final base = LofiMapping.fromJson(_stringKeyedMap(yamlData));
-      final mergedTracks = _mergeWithKnownExtraTracks(
-        base.tracks.map(_withGifAlbumArt).toList(growable: false),
+      final mergedTracks = _mergeWithKnownExtraTracks(base.tracks);
+      final normalized = assignDistinctCovers(
+        mergedTracks,
+        await _albumCoverPool(),
       );
-      final normalized = mergedTracks
-          .map(_withGifAlbumArt)
-          .toList(growable: false);
       _cachedMapping = LofiMapping(
         version: base.version,
         generated: base.generated,
@@ -141,18 +144,73 @@ class LofiService {
     return value;
   }
 
-  /// Forces a non-null `.gif` cover so UI always resolves [LofiTrack.albumImagePath].
-  static LofiTrack _withGifAlbumArt(LofiTrack track) {
-    final trimmed = track.albumImage?.trim() ?? '';
-    if (trimmed.toLowerCase().endsWith('.gif')) {
-      return track;
+  /// Every cover image directly in `assets/images/album/` (png, gif, jpg),
+  /// relative to `assets/images/`, sorted. New images dropped in that folder
+  /// join the pool without code changes.
+  static Future<List<String>> _albumCoverPool() async {
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      const prefix = '$_albumDir$_albumFolder';
+      final covers = <String>[
+        for (final asset in manifest.listAssets())
+          if (asset.startsWith(prefix) &&
+              !asset.substring(prefix.length).contains('/') &&
+              RegExp(
+                r'\.(png|gif|jpe?g|webp)$',
+                caseSensitive: false,
+              ).hasMatch(asset))
+            asset.substring(_albumDir.length),
+      ]..sort();
+      if (covers.isNotEmpty) return covers;
+    } catch (_) {}
+    return _bundledGifCovers;
+  }
+
+  /// Gives each track its own cover from [pool] (paths relative to
+  /// `assets/images/`), so the music cards don't all show the same art.
+  ///
+  /// Room-pack tracks (like_a_dog, ghost_lofi, …) keep their pack's GIF
+  /// unless an earlier track already took it. Everyone else is dealt covers
+  /// in id order, unused covers first, so a cover repeats only once the
+  /// whole pool has been used. Deterministic: same tracks → same covers.
+  @visibleForTesting
+  static List<LofiTrack> assignDistinctCovers(
+    List<LofiTrack> tracks,
+    List<String> pool,
+  ) {
+    if (tracks.isEmpty || pool.isEmpty) return tracks;
+    final ordered = [...tracks]..sort((a, b) => a.id.compareTo(b.id));
+    final poolSet = pool.toSet();
+    final used = <String, int>{};
+    final assigned = <int, String>{};
+
+    // Pass 1: pack tracks claim their own GIF while it's still free.
+    for (final t in ordered) {
+      final packCover = _defaultAlbumImageForFilename(t.filename.toLowerCase());
+      if (packCover == null || !poolSet.contains(packCover)) continue;
+      if (used.containsKey(packCover)) continue;
+      assigned[t.id] = packCover;
+      used[packCover] = 1;
     }
-    final bucket = trimmed.isEmpty ? 0 : trimmed.hashCode;
-    final idx =
-        ((track.id * 47 + bucket + track.filename.hashCode).abs()) %
-        _bundledGifCovers.length;
-    final path = _bundledGifCovers[idx];
-    return track.copyWith(albumImage: path);
+
+    // Pass 2: deal the rest, least-used cover first (ties in pool order).
+    for (final t in ordered) {
+      if (assigned.containsKey(t.id)) continue;
+      var best = pool.first;
+      var bestUses = used[best] ?? 0;
+      for (final cover in pool) {
+        final uses = used[cover] ?? 0;
+        if (uses < bestUses) {
+          best = cover;
+          bestUses = uses;
+          if (uses == 0) break;
+        }
+      }
+      assigned[t.id] = best;
+      used[best] = bestUses + 1;
+    }
+
+    return [for (final t in tracks) t.copyWith(albumImage: assigned[t.id])];
   }
 
   static List<LofiTrack> _mergeWithKnownExtraTracks(

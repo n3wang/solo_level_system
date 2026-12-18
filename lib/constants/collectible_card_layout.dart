@@ -46,6 +46,20 @@ class CollectibleCardLayout {
     return imageAsset.toLowerCase().endsWith('.png');
   }
 
+  /// Grid columns for card tiles at [width]: 4 on phones, more on wider
+  /// screens. Shared so Collection and the library show the same card size.
+  static int gridColumnsForWidth(double width) {
+    if (width >= 700) return 6;
+    if (width >= 520) return 5;
+    return 4;
+  }
+
+  /// Gap between grid tiles.
+  static const double gridSpacing = AppUiSizes.sm;
+
+  /// Tile title size (bold). Small on purpose: tiles are ~80px wide.
+  static const double tileTitleFontSize = 9.5;
+
   /// Corner radius for card art — same as the tile card chrome.
   static const double artRadius = AppUiSizes.radiusMd;
 

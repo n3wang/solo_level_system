@@ -141,11 +141,9 @@ class _CardsHubScreenState extends State<CardsHubScreen> {
                                               final width =
                                                   constraints.maxWidth;
                                               final crossAxisCount =
-                                                  width >= 700
-                                                  ? 5
-                                                  : width >= 520
-                                                  ? 4
-                                                  : 3;
+                                                  CollectibleCardLayout.gridColumnsForWidth(
+                                                    width,
+                                                  );
                                               return GridView.builder(
                                                 padding:
                                                     const EdgeInsets.fromLTRB(
@@ -159,9 +157,11 @@ class _CardsHubScreenState extends State<CardsHubScreen> {
                                                       crossAxisCount:
                                                           crossAxisCount,
                                                       crossAxisSpacing:
-                                                          AppUiSizes.md,
+                                                          CollectibleCardLayout
+                                                              .gridSpacing,
                                                       mainAxisSpacing:
-                                                          AppUiSizes.md,
+                                                          CollectibleCardLayout
+                                                              .gridSpacing,
                                                       childAspectRatio:
                                                           CollectibleCardLayout
                                                               .aspectRatio,

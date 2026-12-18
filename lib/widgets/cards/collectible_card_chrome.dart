@@ -70,7 +70,7 @@ class CollectibleCardPointsLabel extends StatelessWidget {
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
         color: color,
         fontWeight: FontWeight.w700,
-        fontSize: 10,
+        fontSize: 9,
         shadows: overArt
             ? const [
                 Shadow(
@@ -92,8 +92,8 @@ class _CopyCardMark extends StatelessWidget {
 
   const _CopyCardMark({required this.count, required this.color});
 
-  // Sized to sit beside the 16px category icon.
-  static const double _width = 12;
+  // Sized to sit beside the 13px category icon.
+  static const double _width = 10;
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +111,7 @@ class _CopyCardMark extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(
           color: color,
-          fontSize: count >= 10 ? 6 : 7,
+          fontSize: count >= 10 ? 5.5 : 6.5,
           fontWeight: FontWeight.w800,
           height: 1,
         ),
@@ -140,17 +140,17 @@ class CollectibleCardStatusIcons extends StatelessWidget {
       if (revealed)
         Icon(
           collectibleCategoryIcon(card.category),
-          size: 16,
+          size: 13,
           color: scheme.onSurface.withValues(alpha: 0.45),
         ),
       if (!card.isAcquired)
         Icon(
           Icons.lock_outline,
-          size: 14,
+          size: 12,
           color: scheme.onSurface.withValues(alpha: 0.35),
         ),
       if (card.isBookmarked)
-        Icon(Icons.bookmark, size: 14, color: scheme.primary),
+        Icon(Icons.bookmark, size: 12, color: scheme.primary),
       if (card.isAcquired)
         _CopyCardMark(
           count: card.acquisitionCount < 1 ? 1 : card.acquisitionCount,

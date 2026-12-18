@@ -394,10 +394,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
       0,
       (sum, s) => sum + s.minutesSpent,
     );
-    final prevMinutes = previous.fold<int>(
-      0,
-      (sum, s) => sum + s.minutesSpent,
-    );
+    final prevMinutes = previous.fold<int>(0, (sum, s) => sum + s.minutesSpent);
     final days = StatsPeriodRange.dayCount(_selectedPeriod);
     final prevDays = StatsPeriodRange.previousDayCount(_selectedPeriod);
     final avg = (totalMinutes / days).round();
@@ -443,10 +440,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     final deltaText = delta == null
         ? null
         : delta == 0
-            ? '0'
-            : delta > 0
-                ? '+$delta'
-                : '$delta';
+        ? '0'
+        : delta > 0
+        ? '+$delta'
+        : '$delta';
 
     return Card(
       child: Padding(
@@ -555,8 +552,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         ordered.add(
           StatsSeriesMeta(
             id: id,
-            label: labels[id] ??
-                (id == StatsSeriesId.def ? 'Default' : id),
+            label: labels[id] ?? (id == StatsSeriesId.def ? 'Default' : id),
             color: colorById[id] ?? AppColorPalette.grey500,
           ),
         );
@@ -609,9 +605,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                                 const SizedBox(width: AppUiSizes.sm),
                                 Text(
                                   series.label,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodyMedium
+                                  style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(
                                         fontSize: AppColorPalette.fontSizeBody,
                                       ),
@@ -875,8 +869,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   ) {
     final labels = <String, String>{};
     if (Hive.isBoxOpen('workoutSetCategories')) {
-      for (final s
-          in Hive.box<WorkoutSetCategoryModel>('workoutSetCategories').values) {
+      for (final s in Hive.box<WorkoutSetCategoryModel>(
+        'workoutSetCategories',
+      ).values) {
         if (s.name.isNotEmpty) labels[s.id] = s.name;
       }
     }
@@ -1167,9 +1162,9 @@ class _CollectionNewCardsSectionState
             Expanded(
               child: Text(
                 'New Cards',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
             IconButton(
@@ -1210,29 +1205,33 @@ class _CollectionNewCardsSectionState
             ),
           )
         else
-          GridView.builder(
-            key: ValueKey('new-cards-$_period-$effectiveFilter'),
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: acquired.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: AppUiSizes.md,
-              mainAxisSpacing: AppUiSizes.md,
-              childAspectRatio: CollectibleCardLayout.aspectRatio,
-            ),
-            itemBuilder: (context, index) {
-              final card = acquired[index];
-              return CollectibleCardTile(
-                card: card,
-                availablePoints: progress.availablePoints,
-                onTap: () => showCollectibleCardDetail(
-                  context: context,
-                  card: card,
-                  userProgress: progress,
+          LayoutBuilder(
+            builder: (context, constraints) => GridView.builder(
+              key: ValueKey('new-cards-$_period-$effectiveFilter'),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: acquired.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: CollectibleCardLayout.gridColumnsForWidth(
+                  constraints.maxWidth,
                 ),
-              );
-            },
+                crossAxisSpacing: CollectibleCardLayout.gridSpacing,
+                mainAxisSpacing: CollectibleCardLayout.gridSpacing,
+                childAspectRatio: CollectibleCardLayout.aspectRatio,
+              ),
+              itemBuilder: (context, index) {
+                final card = acquired[index];
+                return CollectibleCardTile(
+                  card: card,
+                  availablePoints: progress.availablePoints,
+                  onTap: () => showCollectibleCardDetail(
+                    context: context,
+                    card: card,
+                    userProgress: progress,
+                  ),
+                );
+              },
+            ),
           ),
       ],
     );
