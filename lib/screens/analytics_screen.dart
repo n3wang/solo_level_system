@@ -1,6 +1,7 @@
 // lib/screens/analytics_screen.dart
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:solo_level_system/widgets/common/icon_toggle_group.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/constants/collectible_card_layout.dart';
@@ -165,31 +166,21 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   }
 
   Widget _buildProgressDataSwitcher() {
-    return SegmentedButton<_ProgressData>(
-      segments: const [
-        ButtonSegment(
+    return IconToggleGroup<_ProgressData>(
+      value: _selectedProgressData,
+      onChanged: (data) => setState(() => _selectedProgressData = data),
+      options: const [
+        IconToggleOption(
           value: _ProgressData.focus,
-          icon: Icon(Icons.timer_outlined),
+          icon: Icons.timer_outlined,
           tooltip: 'Focus',
         ),
-        ButtonSegment(
+        IconToggleOption(
           value: _ProgressData.workouts,
-          icon: Icon(Icons.fitness_center_outlined),
+          icon: Icons.fitness_center_outlined,
           tooltip: 'Workouts',
         ),
       ],
-      selected: {_selectedProgressData},
-      showSelectedIcon: false,
-      style: const ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: AppUiSizes.md),
-        ),
-      ),
-      onSelectionChanged: (selection) {
-        setState(() => _selectedProgressData = selection.first);
-      },
     );
   }
 

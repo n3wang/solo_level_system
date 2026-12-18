@@ -819,11 +819,7 @@ class _CollectibleCardDetailDialogState
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                icon: Icon(
-                  Icons.graphic_eq,
-                  size: 18,
-                  color: scheme.primary,
-                ),
+                icon: Icon(Icons.graphic_eq, size: 18, color: scheme.primary),
                 onPressed: () async {
                   await _stopPreview();
                   if (mounted) setState(() => _isPreviewing = false);
@@ -855,10 +851,7 @@ class _CollectibleCardDetailDialogState
   Widget _miniAcquireChip({required bool enabled}) {
     final background = Theme.of(context).primaryColor;
     return Padding(
-      padding: const EdgeInsets.only(
-        left: AppUiSizes.xs,
-        right: AppUiSizes.xs,
-      ),
+      padding: const EdgeInsets.only(left: AppUiSizes.xs, right: AppUiSizes.xs),
       child: Tooltip(
         message: 'Acquire again',
         child: TextButton(

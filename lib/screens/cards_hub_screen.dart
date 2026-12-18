@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:solo_level_system/widgets/common/compact_page_header.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/collectible_card_layout.dart';
 import 'package:solo_level_system/models/card_model.dart';
@@ -66,7 +67,6 @@ class _CardsHubScreenState extends State<CardsHubScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Card Library')),
       floatingActionButton: _isReady
           ? FloatingActionButton.extended(
               onPressed: () => showCreateRewardDialog(context),
@@ -80,7 +80,12 @@ class _CardsHubScreenState extends State<CardsHubScreen> {
 
   Widget _buildBody(BuildContext context) {
     if (!_isReady) {
-      return const Center(child: CircularProgressIndicator());
+      return const Column(
+        children: [
+          CompactPageHeader(),
+          Expanded(child: Center(child: CircularProgressIndicator())),
+        ],
+      );
     }
     final txBox = Hive.box<MotivationPointsTransactionModel>(
       'motivationPointsTransactions',
@@ -91,7 +96,20 @@ class _CardsHubScreenState extends State<CardsHubScreen> {
 
     return Column(
       children: [
-        _buildMotivationPointsHeader(),
+        // `<`, points and all/acquired share one row.
+        CompactPageHeader(
+          trailing: SettingsRectChipGroup<String>(
+            size: SettingsRectChipSize.compact,
+            spacing: AppUiSizes.xs,
+            value: _scopeFilter,
+            onChanged: (v) => setState(() => _scopeFilter = v),
+            options: const [
+              SettingsRectChipOption(value: 'all', label: 'all'),
+              SettingsRectChipOption(value: 'acquired', label: 'acquired'),
+            ],
+          ),
+          child: _buildMotivationPointsHeader(),
+        ),
         Expanded(
           child: ValueListenableBuilder(
             valueListenable: txBox.listenable(),
@@ -218,22 +236,13 @@ class _CardsHubScreenState extends State<CardsHubScreen> {
     Widget buildLabel() {
       final progress = progressBox.get('progress') ?? UserProgressModel();
       final summary = MotivationPointsService.summary();
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppUiSizes.lg,
-          vertical: AppUiSizes.sm,
-        ),
-        alignment: Alignment.centerLeft,
-        child: Text(
-          '${progress.availablePoints} (+${summary.lastWeekEarned}/-${summary.lastWeekSpent} lw)',
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+      return Text(
+        '${progress.availablePoints} (+${summary.lastWeekEarned}/-${summary.lastWeekSpent} lw)',
+        style: Theme.of(
+          context,
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       );
     }
 
@@ -282,27 +291,10 @@ class _CardsHubScreenState extends State<CardsHubScreen> {
         AppUiSizes.lg,
         AppUiSizes.xs,
       ),
+      // Scope (all/acquired) lives in the header row; type filters here.
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Row 1: all/acquired scope filter (right-aligned)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              SettingsRectChipGroup<String>(
-                size: SettingsRectChipSize.compact,
-                spacing: AppUiSizes.xs,
-                value: _scopeFilter,
-                onChanged: (v) => setState(() => _scopeFilter = v),
-                options: const [
-                  SettingsRectChipOption(value: 'all', label: 'all'),
-                  SettingsRectChipOption(value: 'acquired', label: 'acquired'),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: AppUiSizes.xs),
-          // Row 2: type filters (full width)
           SettingsRectChipGroup<String>(
             size: SettingsRectChipSize.compact,
             spacing: AppUiSizes.xs,

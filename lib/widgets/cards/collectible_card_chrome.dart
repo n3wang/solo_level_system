@@ -89,8 +89,9 @@ class CollectibleCardPointsLabel extends StatelessWidget {
 class _CopyCardMark extends StatelessWidget {
   final int count;
   final Color color;
+  final List<Shadow>? shadows;
 
-  const _CopyCardMark({required this.count, required this.color});
+  const _CopyCardMark({required this.count, required this.color, this.shadows});
 
   // Sized to sit beside the 13px category icon.
   static const double _width = 10;
@@ -105,6 +106,12 @@ class _CopyCardMark extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(1.5),
         border: Border.all(color: color, width: 1),
+        boxShadow: shadows == null
+            ? null
+            : [
+                for (final s in shadows!)
+                  BoxShadow(color: s.color, blurRadius: s.blurRadius),
+              ],
       ),
       child: Text(
         '$count',
@@ -114,6 +121,7 @@ class _CopyCardMark extends StatelessWidget {
           fontSize: count >= 10 ? 5.5 : 6.5,
           fontWeight: FontWeight.w800,
           height: 1,
+          shadows: shadows,
         ),
       ),
     );
@@ -124,42 +132,53 @@ class _CopyCardMark extends StatelessWidget {
 class CollectibleCardStatusIcons extends StatelessWidget {
   final CatalogCard card;
   final bool revealed;
-  final bool chip;
+
+  /// Drawn straight on a picture: white with a soft shadow so the icons
+  /// read on any image, without a background pill.
+  final bool onImage;
 
   const CollectibleCardStatusIcons({
     super.key,
     required this.card,
     required this.revealed,
-    this.chip = false,
+    this.onImage = false,
   });
+
+  static const _imageShadows = [Shadow(color: Colors.black54, blurRadius: 4)];
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final shadows = onImage ? _imageShadows : null;
+    Color tone(double alpha) =>
+        onImage ? Colors.white : scheme.onSurface.withValues(alpha: alpha);
     final icons = <Widget>[
       if (revealed)
         Icon(
           collectibleCategoryIcon(card.category),
           size: 13,
-          color: scheme.onSurface.withValues(alpha: 0.45),
+          color: tone(0.45),
+          shadows: shadows,
         ),
       if (!card.isAcquired)
-        Icon(
-          Icons.lock_outline,
-          size: 12,
-          color: scheme.onSurface.withValues(alpha: 0.35),
-        ),
+        Icon(Icons.lock_outline, size: 12, color: tone(0.35), shadows: shadows),
       if (card.isBookmarked)
-        Icon(Icons.bookmark, size: 12, color: scheme.primary),
+        Icon(
+          Icons.bookmark,
+          size: 12,
+          color: onImage ? Colors.white : scheme.primary,
+          shadows: shadows,
+        ),
       if (card.isAcquired)
         _CopyCardMark(
           count: card.acquisitionCount < 1 ? 1 : card.acquisitionCount,
-          color: scheme.onSurface.withValues(alpha: 0.6),
+          color: tone(0.6),
+          shadows: shadows,
         ),
     ];
     if (icons.isEmpty) return const SizedBox.shrink();
 
-    final row = Row(
+    return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -168,17 +187,6 @@ class CollectibleCardStatusIcons extends StatelessWidget {
           icons[i],
         ],
       ],
-    );
-    if (!chip) return row;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surface.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(AppUiSizes.radiusSm),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-        child: row,
-      ),
     );
   }
 }

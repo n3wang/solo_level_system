@@ -57,8 +57,23 @@ class CollectibleCardLayout {
   /// Gap between grid tiles.
   static const double gridSpacing = AppUiSizes.sm;
 
+  /// Share of the tile's height taken by top-anchored art. Fixed so every
+  /// picture tile crops to the same ratio.
+  static const double tileArtHeightFraction = 0.75;
+
+  /// Width / height of the top art box: the card ratio stretched by
+  /// [tileArtHeightFraction].
+  static const double tileArtAspectRatio = aspectRatio / tileArtHeightFraction;
+
   /// Tile title size (bold). Small on purpose: tiles are ~80px wide.
   static const double tileTitleFontSize = 9.5;
+
+  /// Catalog icon sprites (`assets/images/icon/…`): small art drawn on white
+  /// that should be shown whole rather than cropped to fill a tile.
+  static bool isIconAsset(String? imageAsset) {
+    if (imageAsset == null || imageAsset.isEmpty) return false;
+    return imageAsset.startsWith('assets/images/icon/');
+  }
 
   /// Corner radius for card art — same as the tile card chrome.
   static const double artRadius = AppUiSizes.radiusMd;

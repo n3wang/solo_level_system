@@ -59,6 +59,13 @@ class CollectibleCardTile extends StatelessWidget {
               revealed: revealed,
               canAfford: canAfford,
             )
+          : (revealed && hasPaintedArt && !card.isProgram)
+          ? _buildTopArtFace(
+              context,
+              scheme: scheme,
+              radius: radius,
+              canAfford: canAfford,
+            )
           : _buildSquareFace(
               context,
               scheme: scheme,
@@ -66,6 +73,99 @@ class CollectibleCardTile extends StatelessWidget {
               revealed: revealed,
               canAfford: canAfford,
             ),
+    );
+  }
+
+  /// Picture runs edge to edge from the top of the card; title and footer
+  /// sit below it, status icons float over the art's top-right corner.
+  Widget _buildTopArtFace(
+    BuildContext context, {
+    required ColorScheme scheme,
+    required BorderRadius radius,
+    required bool canAfford,
+  }) {
+    // Programs (timed footers) use the square face; only cost remains here.
+    final showFooter = !card.isAcquired;
+    final localPath = overrideLocalImagePath ?? card.localImagePath;
+    final hasLocal = localPath != null && localPath.isNotEmpty;
+    // Only catalog icon sprites (drawn on white) are shown whole; photos,
+    // album covers (PNG included) and GIFs crop to fill from the top edge.
+    final fit =
+        !hasLocal &&
+            (CollectibleCardLayout.isIconAsset(card.imageAsset) ||
+                (card.imageIndex != null && card.imageIndex! > 0))
+        ? BoxFit.contain
+        : BoxFit.cover;
+
+    return Material(
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: scheme.outline.withValues(alpha: 0.6)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Same ratio on every tile: art is 3/4 of the card's height.
+          AspectRatio(
+            aspectRatio: CollectibleCardLayout.tileArtAspectRatio,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CollectibleCardArt(
+                  card: card,
+                  expand: true,
+                  fit: fit,
+                  overrideLocalImagePath: overrideLocalImagePath,
+                ),
+                Positioned(
+                  top: AppUiSizes.xs,
+                  right: AppUiSizes.xs,
+                  child: CollectibleCardStatusIcons(
+                    card: card,
+                    revealed: true,
+                    onImage: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Remaining 1/4: title (and cost on locked cards) on one row.
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppUiSizes.xs,
+                vertical: AppUiSizes.xxs,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Text(
+                      card.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        fontSize: CollectibleCardLayout.tileTitleFontSize,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                  if (showFooter) ...[
+                    const SizedBox(width: AppUiSizes.xxs),
+                    CollectibleCardPointsLabel(
+                      card: card,
+                      canAfford: canAfford,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -184,7 +284,7 @@ class CollectibleCardTile extends StatelessWidget {
               child: CollectibleCardStatusIcons(
                 card: card,
                 revealed: revealed,
-                chip: true,
+                onImage: true,
               ),
             ),
             Positioned(
