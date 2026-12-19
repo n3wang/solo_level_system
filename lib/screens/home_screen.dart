@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:solo_level_system/utils/ui_hints.dart';
+import 'package:solo_level_system/widgets/common/gesture_hint.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:io';
@@ -755,17 +757,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   bool get _hasCompletedSessionToday => countCompletedToday > 0;
 
-  String? _timerHelpText() {
-    if (_hasCompletedSessionToday) return null;
-    if (isRunning) {
-      return onBreak ? 'Break Time - Tap to Stop' : 'Focus Time - Tap to Stop';
-    }
-    if (_pendingBreakResume || canSubmitLog) {
-      return 'Break ready • Close journal to start';
-    }
-    return 'Tap to Start • ↑ Finish • ↓ Reset';
-  }
-
   String? _roomPhraseForOverlay() {
     if (!_hasCompletedSessionToday) return null;
     if (_currentRoomPhrase != null && _currentRoomPhrase!.trim().isNotEmpty) {
@@ -780,25 +771,50 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildTimerOverlayText() {
     final scheme = Theme.of(context).colorScheme;
     final phraseText = _roomPhraseForOverlay();
-    final text = phraseText ?? _timerHelpText();
-    if (text == null || text.isEmpty) return const SizedBox.shrink();
+    final style = TextStyle(
+      fontSize: AppColorPalette.fontSizeXSmall,
+      color: scheme.onPrimary,
+      fontStyle: phraseText == null ? FontStyle.italic : FontStyle.normal,
+      fontWeight: phraseText == null ? FontWeight.normal : FontWeight.w600,
+      shadows: [
+        Shadow(blurRadius: 5.0, color: scheme.shadow, offset: Offset(1.0, 1.0)),
+      ],
+    );
 
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: AppColorPalette.fontSizeXSmall,
-        color: scheme.onPrimary,
-        fontStyle: phraseText == null ? FontStyle.italic : FontStyle.normal,
-        fontWeight: phraseText == null ? FontWeight.normal : FontWeight.w600,
-        shadows: [
-          Shadow(
-            blurRadius: 5.0,
-            color: scheme.shadow,
-            offset: Offset(1.0, 1.0),
+    if (phraseText != null && phraseText.isNotEmpty) {
+      return Text(phraseText, style: style, textAlign: TextAlign.center);
+    }
+    if (_hasCompletedSessionToday) return const SizedBox.shrink();
+
+    // Readable on the dark album overlay.
+    const doneColor = Colors.lightGreenAccent;
+    if (isRunning) {
+      return GestureHint(
+        style: style,
+        doneColor: doneColor,
+        parts: [
+          HintPart(
+            UiHints.timerTapToStop,
+            onBreak ? 'Break Time - Tap to Stop' : 'Focus Time - Tap to Stop',
           ),
         ],
-      ),
-      textAlign: TextAlign.center,
+      );
+    }
+    if (_pendingBreakResume || canSubmitLog) {
+      return Text(
+        'Break ready • Close journal to start',
+        style: style,
+        textAlign: TextAlign.center,
+      );
+    }
+    return GestureHint(
+      style: style,
+      doneColor: doneColor,
+      parts: const [
+        HintPart(UiHints.timerTapToStart, 'Tap to Start'),
+        HintPart(UiHints.timerSwipeFinish, '↑ Finish'),
+        HintPart(UiHints.timerSwipeReset, '↓ Reset'),
+      ],
     );
   }
 
@@ -2160,6 +2176,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         // Click timer to start/stop/submit log
         if (_timerController.isRunning) {
           print('[HOME] Calling pauseTimer()');
+          UiHints.markSeen(UiHints.timerTapToStop);
           _timerController.pauseTimer();
         } else if (_pendingBreakResume) {
           if (_autoOpenJournalAfterFocus) {
@@ -2171,6 +2188,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           }
         } else {
           print('[HOME] Calling startTimer()');
+          UiHints.markSeen(UiHints.timerTapToStart);
           startTimer();
         }
       },
@@ -2179,11 +2197,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (details.velocity.pixelsPerSecond.dy < -300) {
           // Swipe up - instant finish current session (work or break)
           if (_timerController.isRunning) {
+            UiHints.markSeen(UiHints.timerSwipeFinish);
             instantFinish();
           }
         } else if (details.velocity.pixelsPerSecond.dy > 300) {
           // Swipe down - reset timer
           if (!_timerController.isRunning) {
+            UiHints.markSeen(UiHints.timerSwipeReset);
             _timerController.resetTimer();
           }
         }

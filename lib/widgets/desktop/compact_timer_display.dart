@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/constants/pomodoro_constants.dart';
 import 'package:solo_level_system/widgets/pomodoro/session_squares_widget.dart';
+import 'package:solo_level_system/utils/ui_hints.dart';
+import 'package:solo_level_system/widgets/common/gesture_hint.dart';
 
 /// The menu-bar popover's Pomodoro display — a single square, styled after
 /// the mobile app's [PomodoroTimerWidget] (tinted border + dark overlay +
@@ -30,11 +32,20 @@ class CompactTimerDisplay extends StatelessWidget {
     required this.onReset,
   });
 
-  String get _instructionText {
-    final status = onBreak ? 'Break' : 'Focus';
-    return isRunning
-        ? '$status Time · Tap to Pause'
-        : '$status Time · Tap to Start';
+  /// Status stays; the "Tap to …" part goes once the square was tapped.
+  Widget _buildInstruction(TextStyle style) {
+    return GestureHint(
+      prefix: '${onBreak ? 'Break' : 'Focus'} Time',
+      separator: ' · ',
+      style: style,
+      doneColor: Colors.lightGreenAccent,
+      parts: [
+        HintPart(
+          UiHints.desktopTimerTap,
+          isRunning ? 'Tap to Pause' : 'Tap to Start',
+        ),
+      ],
+    );
   }
 
   @override
@@ -45,7 +56,10 @@ class CompactTimerDisplay extends StatelessWidget {
       builder: (context, constraints) {
         final side = constraints.maxWidth;
         return GestureDetector(
-          onTap: onToggle,
+          onTap: () {
+            UiHints.markSeen(UiHints.desktopTimerTap);
+            onToggle();
+          },
           child: SizedBox(
             width: side,
             height: side,
@@ -135,9 +149,8 @@ class CompactTimerDisplay extends StatelessWidget {
                           const SizedBox(
                             height: PomodoroConstants.elementSpacing,
                           ),
-                          Text(
-                            _instructionText,
-                            style: const TextStyle(
+                          _buildInstruction(
+                            const TextStyle(
                               fontSize:
                                   PomodoroConstants.timerInstructionFontSize,
                               color: Colors.white,
@@ -154,7 +167,6 @@ class CompactTimerDisplay extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            textAlign: TextAlign.center,
                           ),
                           const SizedBox(
                             height: PomodoroConstants.elementSpacing,

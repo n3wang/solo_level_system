@@ -17,6 +17,8 @@ import 'package:solo_level_system/utils/workout_service.dart';
 import 'package:solo_level_system/widgets/common/index.dart';
 import 'package:solo_level_system/widgets/workout/set_week_heatmap.dart';
 import 'package:solo_level_system/widgets/workout_icon_widget.dart';
+import 'package:solo_level_system/utils/ui_hints.dart';
+import 'package:solo_level_system/widgets/common/gesture_hint.dart';
 
 class SetSessionSummaryScreen extends StatefulWidget {
   final WorkoutSetCategoryModel setCategory;
@@ -140,8 +142,13 @@ class _SetSessionSummaryScreenState extends State<SetSessionSummaryScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    'Swipe to remove · drag to reorder',
+                  GestureHint(
+                    textAlign: TextAlign.start,
+                    separator: ' · ',
+                    parts: const [
+                      HintPart(UiHints.setPlanSwipeRemove, 'Swipe to remove'),
+                      HintPart(UiHints.setPlanDragReorder, 'drag to reorder'),
+                    ],
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: AppColorPalette.grey800.withValues(alpha: 0.65),
                     ),
@@ -170,7 +177,10 @@ class _SetSessionSummaryScreenState extends State<SetSessionSummaryScreen> {
                   direction: DismissDirection.endToStart,
                   background: const _SwipeRemoveBackground(),
                   confirmDismiss: (_) => _confirmRemove(exercise),
-                  onDismissed: (_) => _removeExercise(exercise),
+                  onDismissed: (_) {
+                    UiHints.markSeen(UiHints.setPlanSwipeRemove);
+                    _removeExercise(exercise);
+                  },
                   child: _PlanExerciseTile(
                     index: index + 1,
                     exercise: exercise,
@@ -229,6 +239,7 @@ class _SetSessionSummaryScreenState extends State<SetSessionSummaryScreen> {
 
   void _onReorder(int oldIndex, int newIndex) {
     if (oldIndex == newIndex) return;
+    UiHints.markSeen(UiHints.setPlanDragReorder);
     setState(() {
       final item = _exercises.removeAt(oldIndex);
       _exercises.insert(newIndex, item);

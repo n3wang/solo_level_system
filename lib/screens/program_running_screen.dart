@@ -7,6 +7,8 @@ import 'package:solo_level_system/models/exercise_model.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/widgets/workout_icon_widget.dart';
 import 'package:solo_level_system/utils/exercise_audio_service.dart';
+import 'package:solo_level_system/utils/ui_hints.dart';
+import 'package:solo_level_system/widgets/common/gesture_hint.dart';
 
 class ProgramRunningScreen extends StatefulWidget {
   final TimedWorkoutModel program;
@@ -339,6 +341,7 @@ class _ProgramRunningScreenState extends State<ProgramRunningScreen> {
                     _startTimer();
                     // Audio will be played in _startTimer via _loadCurrentExerciseAndPlayAudio
                   } else {
+                    UiHints.markSeen(UiHints.programTapPause);
                     if (_isPaused) {
                       _resumeTimer();
                     } else {
@@ -460,8 +463,13 @@ class _ProgramRunningScreenState extends State<ProgramRunningScreen> {
                         SizedBox(height: 24),
                         // Pause/Resume indicator
                         if (_hasStarted)
-                          Text(
-                            _isPaused ? 'Tap to Resume' : 'Tap to Pause',
+                          GestureHint(
+                            parts: [
+                              HintPart(
+                                UiHints.programTapPause,
+                                _isPaused ? 'Tap to Resume' : 'Tap to Pause',
+                              ),
+                            ],
                             style: TextStyle(
                               fontSize: 16,
                               color: AppColorPalette.textSecondary,

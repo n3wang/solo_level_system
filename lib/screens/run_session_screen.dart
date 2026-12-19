@@ -12,6 +12,8 @@ import 'package:solo_level_system/utils/run_session_store.dart';
 import 'package:solo_level_system/widgets/common/button_components.dart';
 import 'package:syncfusion_flutter_maps/maps.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:solo_level_system/utils/ui_hints.dart';
+import 'package:solo_level_system/widgets/common/gesture_hint.dart';
 
 class RunSessionScreen extends StatefulWidget {
   const RunSessionScreen({super.key});
@@ -298,11 +300,17 @@ class _ReadyPane extends StatelessWidget {
         ),
         Expanded(
           child: GestureDetector(
-            onTap: busy ? null : onStart,
+            onTap: busy
+                ? null
+                : () {
+                    UiHints.markSeen(UiHints.runTapStart);
+                    onStart();
+                  },
             behavior: HitTestBehavior.opaque,
             child: const _RunStage(
               elapsed: '00:00',
               hint: 'Tap to start',
+              hintKey: UiHints.runTapStart,
               filledBars: 0,
             ),
           ),
@@ -371,11 +379,17 @@ class _LivePane extends StatelessWidget {
         ),
         Expanded(
           child: GestureDetector(
-            onTap: busy ? null : onPause,
+            onTap: busy
+                ? null
+                : () {
+                    UiHints.markSeen(UiHints.runTapPause);
+                    onPause();
+                  },
             behavior: HitTestBehavior.opaque,
             child: _RunStage(
               elapsed: elapsed,
               hint: paused ? 'Tap to Resume' : 'Tap to Pause',
+              hintKey: UiHints.runTapPause,
               filledBars: filledBars,
             ),
           ),
@@ -419,11 +433,13 @@ class _LivePane extends StatelessWidget {
 class _RunStage extends StatelessWidget {
   final String elapsed;
   final String hint;
+  final String hintKey;
   final int filledBars;
 
   const _RunStage({
     required this.elapsed,
     required this.hint,
+    required this.hintKey,
     required this.filledBars,
   });
 
@@ -493,8 +509,8 @@ class _RunStage extends StatelessWidget {
             }),
           ),
           const SizedBox(height: 24),
-          Text(
-            hint,
+          GestureHint(
+            parts: [HintPart(hintKey, hint)],
             style: TextStyle(
               fontSize: 16,
               color: AppColorPalette.textSecondary,
