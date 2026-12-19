@@ -66,10 +66,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(
-      length: _showShortcutsTab ? 8 : 7,
-      vsync: this,
-    );
+    _tabController = TabController(length: 5, vsync: this);
     AppNav.requestedSettingsTab.addListener(_onRequestedSettingsTab);
     _loadSettings();
     _applyRequestedSettingsTab();
@@ -231,80 +228,83 @@ class _SettingsScreenState extends State<SettingsScreen>
     return Scaffold(
       appBar: StandardTabAppBar(
         controller: _tabController,
-        labels: [
-          'Appearance',
-          'Sessions',
-          'Notifications',
-          'Workout',
-          'Audio Config',
-          'Audio Quality',
-          'Integrations',
-          if (_showShortcutsTab) 'Shortcuts',
-        ],
+        // Keep in sync with AppNav.settings*Tab indices.
+        labels: const ['General', 'Focus', 'Workout', 'Audio', 'Account'],
       ),
       body: _isLoading
           ? Center(child: CircularProgressIndicator())
           : TabBarView(
               controller: _tabController,
               children: [
-                _buildAppearanceTab(),
+                _sectionsTab([
+                  _appearanceItems(),
+                  _notificationsItems(),
+                  if (_showShortcutsTab) _shortcutsItems(),
+                ]),
                 _buildSessionsTab(),
-                _buildNotificationsTab(),
                 _buildWorkoutTab(),
-                _buildAudioConfigTab(),
-                _buildAudioQualityTab(),
+                _sectionsTab([_audioConfigItems(), _audioQualityItems()]),
                 _buildIntegrationsTab(),
-                if (_showShortcutsTab) _buildShortcutsTab(),
               ],
             ),
     );
   }
 
-  Widget _buildAppearanceTab() {
+  /// One scrolling tab made of several former tabs, split by dividers.
+  Widget _sectionsTab(List<List<Widget>> sections) {
     return ListView(
-      padding: EdgeInsets.all(16),
+      padding: const EdgeInsets.all(16),
       children: [
-        _buildSectionHeader('Theme'),
-        ThemeModeSelectorWidget(
-          selectedTheme: userSettings.theme,
-          onThemeSelected: (themeMode) async {
-            setState(() {
-              userSettings.theme = themeMode;
-            });
-            await _saveUserSettings();
-          },
-        ),
-        SizedBox(height: 16),
-        Divider(),
-        SizedBox(height: 8),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: PaletteSelectorWidget(
-            selectedPalette: userSettings.colorPalette,
-            onPaletteSelected: (paletteName) async {
-              setState(() {
-                userSettings.colorPalette = paletteName;
-              });
-              AppColorPalette.setActivePalette(paletteName);
-              await _saveUserSettings();
-
-              // Notify palette change to trigger app-wide rebuild
-              PaletteNotifier().notifyPaletteChanged(paletteName);
-
-              // Show feedback
-              if (mounted) {
-                showAppSnack(
-                  context,
-                  text:
-                      'Color palette changed to ${PaletteSelectorWidget.paletteNames[paletteName]}',
-                  duration: const Duration(seconds: 1),
-                );
-              }
-            },
-          ),
-        ),
+        for (var i = 0; i < sections.length; i++) ...[
+          if (i > 0) const Divider(height: 40),
+          ...sections[i],
+        ],
       ],
     );
+  }
+
+  List<Widget> _appearanceItems() {
+    return [
+      _buildSectionHeader('Theme'),
+      ThemeModeSelectorWidget(
+        selectedTheme: userSettings.theme,
+        onThemeSelected: (themeMode) async {
+          setState(() {
+            userSettings.theme = themeMode;
+          });
+          await _saveUserSettings();
+        },
+      ),
+      SizedBox(height: 16),
+      Divider(),
+      SizedBox(height: 8),
+      Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16),
+        child: PaletteSelectorWidget(
+          selectedPalette: userSettings.colorPalette,
+          onPaletteSelected: (paletteName) async {
+            setState(() {
+              userSettings.colorPalette = paletteName;
+            });
+            AppColorPalette.setActivePalette(paletteName);
+            await _saveUserSettings();
+
+            // Notify palette change to trigger app-wide rebuild
+            PaletteNotifier().notifyPaletteChanged(paletteName);
+
+            // Show feedback
+            if (mounted) {
+              showAppSnack(
+                context,
+                text:
+                    'Color palette changed to ${PaletteSelectorWidget.paletteNames[paletteName]}',
+                duration: const Duration(seconds: 1),
+              );
+            }
+          },
+        ),
+      ),
+    ];
   }
 
   Widget _buildSessionsTab() {
@@ -611,392 +611,381 @@ class _SettingsScreenState extends State<SettingsScreen>
     ];
   }
 
-  Widget _buildNotificationsTab() {
-    return ListView(
-      padding: EdgeInsets.all(16),
-      children: [
-        _buildSectionHeader('Notifications'),
-        OnOffToggleListTile(
-          title: Text('Enable Notifications'),
-          subtitle: Text('Receive session completion notifications'),
-          value: userSettings.enableNotifications,
+  List<Widget> _notificationsItems() {
+    return [
+      _buildSectionHeader('Notifications'),
+      OnOffToggleListTile(
+        title: Text('Enable Notifications'),
+        subtitle: Text('Receive session completion notifications'),
+        value: userSettings.enableNotifications,
+        onChanged: (value) async {
+          setState(() {
+            userSettings.enableNotifications = value;
+          });
+          await _saveUserSettings();
+        },
+      ),
+      OnOffToggleListTile(
+        title: Text('Enable Sounds'),
+        subtitle: Text('Play notification sounds'),
+        value: userSettings.enableSounds,
+        onChanged: (value) async {
+          setState(() {
+            userSettings.enableSounds = value;
+          });
+          await _saveUserSettings();
+        },
+      ),
+      ListTile(
+        title: Text('Notification Sound'),
+        subtitle: Text(userSettings.notificationSound),
+        trailing: DropdownButton<String>(
+          value: userSettings.notificationSound,
+          items: [
+            DropdownMenuItem(value: 'default', child: Text('Default')),
+            DropdownMenuItem(value: 'bell', child: Text('Bell')),
+            DropdownMenuItem(value: 'chime', child: Text('Chime')),
+            DropdownMenuItem(
+              value: 'notification',
+              child: Text('Notification'),
+            ),
+          ],
           onChanged: (value) async {
             setState(() {
-              userSettings.enableNotifications = value;
+              userSettings.notificationSound = value!;
             });
             await _saveUserSettings();
           },
         ),
-        OnOffToggleListTile(
-          title: Text('Enable Sounds'),
-          subtitle: Text('Play notification sounds'),
-          value: userSettings.enableSounds,
-          onChanged: (value) async {
-            setState(() {
-              userSettings.enableSounds = value;
-            });
-            await _saveUserSettings();
-          },
+      ),
+      Divider(),
+      _buildSectionHeader('Test Notifications'),
+      ListTile(
+        title: Text('Test Notification'),
+        subtitle: Text('Test if notifications are working properly'),
+        trailing: ElevatedButton(
+          onPressed: _testNotification,
+          child: Text('Test'),
         ),
-        ListTile(
-          title: Text('Notification Sound'),
-          subtitle: Text(userSettings.notificationSound),
-          trailing: DropdownButton<String>(
-            value: userSettings.notificationSound,
-            items: [
-              DropdownMenuItem(value: 'default', child: Text('Default')),
-              DropdownMenuItem(value: 'bell', child: Text('Bell')),
-              DropdownMenuItem(value: 'chime', child: Text('Chime')),
-              DropdownMenuItem(
-                value: 'notification',
-                child: Text('Notification'),
-              ),
-            ],
-            onChanged: (value) async {
-              setState(() {
-                userSettings.notificationSound = value!;
-              });
-              await _saveUserSettings();
-            },
-          ),
-        ),
-        Divider(),
-        _buildSectionHeader('Test Notifications'),
-        ListTile(
-          title: Text('Test Notification'),
-          subtitle: Text('Test if notifications are working properly'),
-          trailing: ElevatedButton(
-            onPressed: _testNotification,
-            child: Text('Test'),
-          ),
-        ),
-        Divider(),
-        _buildSectionHeader('Privacy'),
-        OnOffToggleListTile(
-          title: Text('Enable Analytics'),
-          subtitle: Text('Help improve the app by sharing usage data'),
-          value: userSettings.enableAnalytics,
-          onChanged: (value) async {
-            setState(() {
-              userSettings.enableAnalytics = value;
-            });
-            await _saveUserSettings();
-          },
-        ),
-        OnOffToggleListTile(
-          title: Text('Auto Backup'),
-          subtitle: Text('Automatically backup your data'),
-          value: userSettings.autoBackup,
-          onChanged: (value) async {
-            setState(() {
-              userSettings.autoBackup = value;
-            });
-            await _saveUserSettings();
-          },
-        ),
-        Divider(),
-        _buildSectionHeader('Public Profile'),
-        ValueListenableBuilder<bool>(
-          valueListenable: AccountSession.instance.loggedIn,
-          builder: (context, loggedIn, _) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                OnOffToggleListTile(
-                  title: Text('Share a public profile'),
-                  subtitle: Text(
-                    !loggedIn
-                        ? 'Sign in on the Integrations tab to get a shareable progress link'
-                        : userSettings.publicProfileEnabled
-                            ? 'Nothing shows here until you turn on sharing below'
-                            : 'Off — nothing about your progress is public',
-                  ),
-                  value: userSettings.publicProfileEnabled,
-                  onChanged: loggedIn ? _togglePublicProfile : null,
+      ),
+      Divider(),
+      _buildSectionHeader('Privacy'),
+      OnOffToggleListTile(
+        title: Text('Enable Analytics'),
+        subtitle: Text('Help improve the app by sharing usage data'),
+        value: userSettings.enableAnalytics,
+        onChanged: (value) async {
+          setState(() {
+            userSettings.enableAnalytics = value;
+          });
+          await _saveUserSettings();
+        },
+      ),
+      OnOffToggleListTile(
+        title: Text('Auto Backup'),
+        subtitle: Text('Automatically backup your data'),
+        value: userSettings.autoBackup,
+        onChanged: (value) async {
+          setState(() {
+            userSettings.autoBackup = value;
+          });
+          await _saveUserSettings();
+        },
+      ),
+      Divider(),
+      _buildSectionHeader('Public Profile'),
+      ValueListenableBuilder<bool>(
+        valueListenable: AccountSession.instance.loggedIn,
+        builder: (context, loggedIn, _) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              OnOffToggleListTile(
+                title: Text('Share a public profile'),
+                subtitle: Text(
+                  !loggedIn
+                      ? 'Sign in on the Integrations tab to get a shareable progress link'
+                      : userSettings.publicProfileEnabled
+                      ? 'Nothing shows here until you turn on sharing below'
+                      : 'Off — nothing about your progress is public',
                 ),
-                if (loggedIn && userSettings.publicProfileEnabled) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _handleController,
-                            decoration: const InputDecoration(
-                              labelText: 'Profile handle',
-                              prefixText: '/u/',
-                            ),
+                value: userSettings.publicProfileEnabled,
+                onChanged: loggedIn ? _togglePublicProfile : null,
+              ),
+              if (loggedIn && userSettings.publicProfileEnabled) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _handleController,
+                          decoration: const InputDecoration(
+                            labelText: 'Profile handle',
+                            prefixText: '/u/',
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        FilledButton(
-                          onPressed: _claimingHandle ? null : _claimHandle,
-                          child: const Text('Save'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (userSettings.publicHandle.isNotEmpty)
-                    ListTile(
-                      title: Text(_profileUrl()),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.copy),
-                        tooltip: 'Copy link',
-                        onPressed: _copyProfileLink,
                       ),
-                    ),
-                  OnOffToggleListTile(
-                    title: Text('Share sessions without a project'),
-                    subtitle: Text(
-                      'Also covers workouts. Individual projects are shared '
-                      'from Projects → edit project.',
-                    ),
-                    value: userSettings.shareNonProjectSessions,
-                    onChanged: (value) async {
-                      setState(() {
-                        userSettings.shareNonProjectSessions = value;
-                      });
-                      await _saveUserSettings();
-                    },
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: _claimingHandle ? null : _claimHandle,
+                        child: const Text('Save'),
+                      ),
+                    ],
                   ),
-                  OnOffToggleListTile(
-                    title: Text('Share journal entries'),
-                    subtitle: Text(
-                      'Shows journal text/quotes alongside sessions on your '
-                      'public profile',
+                ),
+                if (userSettings.publicHandle.isNotEmpty)
+                  ListTile(
+                    title: Text(_profileUrl()),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.copy),
+                      tooltip: 'Copy link',
+                      onPressed: _copyProfileLink,
                     ),
-                    value: userSettings.shareJournalText,
-                    onChanged: (value) async {
-                      setState(() {
-                        userSettings.shareJournalText = value;
-                      });
-                      await _saveUserSettings();
-                    },
                   ),
-                ],
+                OnOffToggleListTile(
+                  title: Text('Share sessions without a project'),
+                  subtitle: Text(
+                    'Also covers workouts. Individual projects are shared '
+                    'from Projects → edit project.',
+                  ),
+                  value: userSettings.shareNonProjectSessions,
+                  onChanged: (value) async {
+                    setState(() {
+                      userSettings.shareNonProjectSessions = value;
+                    });
+                    await _saveUserSettings();
+                  },
+                ),
+                OnOffToggleListTile(
+                  title: Text('Share journal entries'),
+                  subtitle: Text(
+                    'Shows journal text/quotes alongside sessions on your '
+                    'public profile',
+                  ),
+                  value: userSettings.shareJournalText,
+                  onChanged: (value) async {
+                    setState(() {
+                      userSettings.shareJournalText = value;
+                    });
+                    await _saveUserSettings();
+                  },
+                ),
               ],
-            );
-          },
+            ],
+          );
+        },
+      ),
+      Divider(),
+      _buildSectionHeader('Developer'),
+      OnOffToggleListTile(
+        title: Text('Development data'),
+        subtitle: Text(
+          userSettings.developmentDataEnabled
+              ? 'Sample projects, test rewards, and demo history are shown'
+              : 'Dev samples stay in the database but are hidden from lists',
         ),
-        Divider(),
-        _buildSectionHeader('Developer'),
-        OnOffToggleListTile(
-          title: Text('Development data'),
-          subtitle: Text(
-            userSettings.developmentDataEnabled
-                ? 'Sample projects, test rewards, and demo history are shown'
-                : 'Dev samples stay in the database but are hidden from lists',
-          ),
-          value: userSettings.developmentDataEnabled,
-          onChanged: (value) async {
-            setState(() {
-              userSettings.developmentDataEnabled = value;
-            });
-            await DevData.setEnabled(value);
-            if (value) {
-              unawaited(AuthService().ensureStartupSession());
-            }
-            if (!mounted) return;
-            showAppSnack(
-              context,
-              text: value
-                  ? 'Development data enabled'
-                  : 'Development data hidden',
-            );
-          },
-        ),
-      ],
-    );
+        value: userSettings.developmentDataEnabled,
+        onChanged: (value) async {
+          setState(() {
+            userSettings.developmentDataEnabled = value;
+          });
+          await DevData.setEnabled(value);
+          if (value) {
+            unawaited(AuthService().ensureStartupSession());
+          }
+          if (!mounted) return;
+          showAppSnack(
+            context,
+            text: value
+                ? 'Development data enabled'
+                : 'Development data hidden',
+          );
+        },
+      ),
+    ];
   }
 
-  Widget _buildAudioConfigTab() {
-    return ListView(
-      padding: EdgeInsets.all(16),
-      children: [
-        _buildSectionHeader('Background Audio'),
-        OnOffToggleListTile(
-          title: Text('Play Audio on Repeat'),
-          subtitle: Text('Loop background music continuously'),
-          value: config.playAudioOnRepeat,
-          onChanged: (bool value) async {
-            setState(() {
-              config.playAudioOnRepeat = value;
-            });
-            await _saveConfig();
-          },
-        ),
-        OnOffToggleListTile(
-          title: Text('Randomize Audio'),
-          subtitle: Text('Play tracks in random order instead of sequential'),
-          value: config.randomizeAudio,
-          onChanged: (bool value) async {
-            setState(() {
-              config.randomizeAudio = value;
-            });
-            await _saveConfig();
-          },
-        ),
-        Divider(),
-        _buildSectionHeader('Background Music Control'),
-        OnOffToggleListTile(
-          title: Text('Play Audio During Work Sessions'),
-          subtitle: Text(
-            'Enable background music during pomodoro work sessions',
-          ),
-          value: userSettings.playAudioDuringWork,
-          onChanged: (bool value) async {
-            setState(() {
-              userSettings.playAudioDuringWork = value;
-            });
-            await _saveUserSettings();
-          },
-        ),
-        OnOffToggleListTile(
-          title: Text('Play Audio During Breaks'),
-          subtitle: Text('Enable background music during break sessions'),
-          value: userSettings.playAudioDuringBreaks,
-          onChanged: (bool value) async {
-            setState(() {
-              userSettings.playAudioDuringBreaks = value;
-            });
-            await _saveUserSettings();
-          },
-        ),
-        Divider(),
-        _buildSectionHeader('Session Recording'),
-        OnOffToggleListTile(
-          title: Text('Show Photo Button'),
-          subtitle: Text('Allow taking photos after sessions'),
-          value: config.showPhotoButton,
-          onChanged: (bool value) async {
-            setState(() {
-              config.showPhotoButton = value;
-            });
-            await _saveConfig();
-          },
-        ),
-        OnOffToggleListTile(
-          title: Text('Show Audio Recording Button'),
-          subtitle: Text('Allow recording voice notes after sessions'),
-          value: config.showAudioRecordButton,
-          onChanged: (bool value) async {
-            setState(() {
-              config.showAudioRecordButton = value;
-            });
-            await _saveConfig();
-          },
-        ),
-      ],
-    );
+  List<Widget> _audioConfigItems() {
+    return [
+      _buildSectionHeader('Background Audio'),
+      OnOffToggleListTile(
+        title: Text('Play Audio on Repeat'),
+        subtitle: Text('Loop background music continuously'),
+        value: config.playAudioOnRepeat,
+        onChanged: (bool value) async {
+          setState(() {
+            config.playAudioOnRepeat = value;
+          });
+          await _saveConfig();
+        },
+      ),
+      OnOffToggleListTile(
+        title: Text('Randomize Audio'),
+        subtitle: Text('Play tracks in random order instead of sequential'),
+        value: config.randomizeAudio,
+        onChanged: (bool value) async {
+          setState(() {
+            config.randomizeAudio = value;
+          });
+          await _saveConfig();
+        },
+      ),
+      Divider(),
+      _buildSectionHeader('Background Music Control'),
+      OnOffToggleListTile(
+        title: Text('Play Audio During Work Sessions'),
+        subtitle: Text('Enable background music during pomodoro work sessions'),
+        value: userSettings.playAudioDuringWork,
+        onChanged: (bool value) async {
+          setState(() {
+            userSettings.playAudioDuringWork = value;
+          });
+          await _saveUserSettings();
+        },
+      ),
+      OnOffToggleListTile(
+        title: Text('Play Audio During Breaks'),
+        subtitle: Text('Enable background music during break sessions'),
+        value: userSettings.playAudioDuringBreaks,
+        onChanged: (bool value) async {
+          setState(() {
+            userSettings.playAudioDuringBreaks = value;
+          });
+          await _saveUserSettings();
+        },
+      ),
+      Divider(),
+      _buildSectionHeader('Session Recording'),
+      OnOffToggleListTile(
+        title: Text('Show Photo Button'),
+        subtitle: Text('Allow taking photos after sessions'),
+        value: config.showPhotoButton,
+        onChanged: (bool value) async {
+          setState(() {
+            config.showPhotoButton = value;
+          });
+          await _saveConfig();
+        },
+      ),
+      OnOffToggleListTile(
+        title: Text('Show Audio Recording Button'),
+        subtitle: Text('Allow recording voice notes after sessions'),
+        value: config.showAudioRecordButton,
+        onChanged: (bool value) async {
+          setState(() {
+            config.showAudioRecordButton = value;
+          });
+          await _saveConfig();
+        },
+      ),
+    ];
   }
 
   Widget _buildWorkoutTab() {
     return WorkoutSettingsScreen();
   }
 
-  Widget _buildAudioQualityTab() {
-    return ListView(
-      padding: EdgeInsets.all(16),
-      children: [
-        _buildSectionHeader('Recording Quality'),
-        ListTile(
-          title: Text('Audio Codec'),
-          subtitle: Text(audioSettings.codec.toUpperCase()),
-          trailing: DropdownButton<String>(
-            value: audioSettings.codec,
-            items: [
-              DropdownMenuItem(value: 'aacLc', child: Text('AAC-LC')),
-              DropdownMenuItem(value: 'opus', child: Text('Opus')),
-              DropdownMenuItem(value: 'wav', child: Text('WAV')),
-            ],
+  List<Widget> _audioQualityItems() {
+    return [
+      _buildSectionHeader('Recording Quality'),
+      ListTile(
+        title: Text('Audio Codec'),
+        subtitle: Text(audioSettings.codec.toUpperCase()),
+        trailing: DropdownButton<String>(
+          value: audioSettings.codec,
+          items: [
+            DropdownMenuItem(value: 'aacLc', child: Text('AAC-LC')),
+            DropdownMenuItem(value: 'opus', child: Text('Opus')),
+            DropdownMenuItem(value: 'wav', child: Text('WAV')),
+          ],
+          onChanged: (value) async {
+            setState(() {
+              audioSettings.codec = value!;
+            });
+            await _saveAudioSettings();
+          },
+        ),
+      ),
+      ListTile(
+        title: Text('Bit Rate'),
+        subtitle: Text('${audioSettings.bitRate} kbps'),
+        trailing: SizedBox(
+          width: 120,
+          child: SettingsSlider(
+            value: audioSettings.bitRate.toDouble(),
+            min: 64,
+            max: 256,
+            divisions: 3,
             onChanged: (value) async {
               setState(() {
-                audioSettings.codec = value!;
+                audioSettings.bitRate = value.round();
               });
               await _saveAudioSettings();
             },
           ),
         ),
-        ListTile(
-          title: Text('Bit Rate'),
-          subtitle: Text('${audioSettings.bitRate} kbps'),
-          trailing: SizedBox(
-            width: 120,
-            child: SettingsSlider(
-              value: audioSettings.bitRate.toDouble(),
-              min: 64,
-              max: 256,
-              divisions: 3,
-              onChanged: (value) async {
-                setState(() {
-                  audioSettings.bitRate = value.round();
-                });
-                await _saveAudioSettings();
-              },
-            ),
-          ),
+      ),
+      ListTile(
+        title: Text('Sample Rate'),
+        subtitle: Text('${audioSettings.sampleRate} Hz'),
+        trailing: DropdownButton<int>(
+          value: audioSettings.sampleRate,
+          items: [
+            DropdownMenuItem(value: 44100, child: Text('44.1 kHz')),
+            DropdownMenuItem(value: 48000, child: Text('48 kHz')),
+          ],
+          onChanged: (value) async {
+            setState(() {
+              audioSettings.sampleRate = value!;
+            });
+            await _saveAudioSettings();
+          },
         ),
-        ListTile(
-          title: Text('Sample Rate'),
-          subtitle: Text('${audioSettings.sampleRate} Hz'),
-          trailing: DropdownButton<int>(
-            value: audioSettings.sampleRate,
-            items: [
-              DropdownMenuItem(value: 44100, child: Text('44.1 kHz')),
-              DropdownMenuItem(value: 48000, child: Text('48 kHz')),
-            ],
+      ),
+      OnOffToggleListTile(
+        title: Text('Stereo Recording'),
+        subtitle: Text('Record in stereo (2 channels) instead of mono'),
+        value: audioSettings.channels == 2,
+        onChanged: (value) async {
+          setState(() {
+            audioSettings.channels = value ? 2 : 1;
+          });
+          await _saveAudioSettings();
+        },
+      ),
+      Divider(),
+      _buildSectionHeader('Playback Settings'),
+      ListTile(
+        title: Text('Volume'),
+        subtitle: Text('${(audioSettings.volume * 100).round()}%'),
+        trailing: SizedBox(
+          width: 120,
+          child: SettingsSlider(
+            value: audioSettings.volume,
+            min: 0.0,
+            max: 1.0,
             onChanged: (value) async {
               setState(() {
-                audioSettings.sampleRate = value!;
+                audioSettings.volume = value;
               });
               await _saveAudioSettings();
             },
           ),
         ),
-        OnOffToggleListTile(
-          title: Text('Stereo Recording'),
-          subtitle: Text('Record in stereo (2 channels) instead of mono'),
-          value: audioSettings.channels == 2,
-          onChanged: (value) async {
-            setState(() {
-              audioSettings.channels = value ? 2 : 1;
-            });
-            await _saveAudioSettings();
-          },
-        ),
-        Divider(),
-        _buildSectionHeader('Playback Settings'),
-        ListTile(
-          title: Text('Volume'),
-          subtitle: Text('${(audioSettings.volume * 100).round()}%'),
-          trailing: SizedBox(
-            width: 120,
-            child: SettingsSlider(
-              value: audioSettings.volume,
-              min: 0.0,
-              max: 1.0,
-              onChanged: (value) async {
-                setState(() {
-                  audioSettings.volume = value;
-                });
-                await _saveAudioSettings();
-              },
-            ),
-          ),
-        ),
-        OnOffToggleListTile(
-          title: Text('Enable Noise Reduction'),
-          subtitle: Text('Reduce background noise in recordings'),
-          value: audioSettings.enableNoiseReduction,
-          onChanged: (value) async {
-            setState(() {
-              audioSettings.enableNoiseReduction = value;
-            });
-            await _saveAudioSettings();
-          },
-        ),
-      ],
-    );
+      ),
+      OnOffToggleListTile(
+        title: Text('Enable Noise Reduction'),
+        subtitle: Text('Reduce background noise in recordings'),
+        value: audioSettings.enableNoiseReduction,
+        onChanged: (value) async {
+          setState(() {
+            audioSettings.enableNoiseReduction = value;
+          });
+          await _saveAudioSettings();
+        },
+      ),
+    ];
   }
 
   Future<void> _testNotification() async {
@@ -1290,7 +1279,8 @@ class _SettingsScreenState extends State<SettingsScreen>
     }
   }
 
-  String _profileUrl() => '${AppEnvironment.apiBaseUrl}/u/${userSettings.publicHandle}';
+  String _profileUrl() =>
+      '${AppEnvironment.apiBaseUrl}/u/${userSettings.publicHandle}';
 
   Future<void> _togglePublicProfile(bool value) async {
     setState(() {
@@ -1344,7 +1334,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     );
   }
 
-  Widget _buildShortcutsTab() {
+  List<Widget> _shortcutsItems() {
     final startPause =
         DesktopShellService.decodeHotKey(userSettings.hotkeyStartPause) ??
         DesktopShellService.defaultStartPauseHotKey();
@@ -1355,55 +1345,51 @@ class _SettingsScreenState extends State<SettingsScreen>
         DesktopShellService.decodeHotKey(userSettings.hotkeyTogglePopover) ??
         DesktopShellService.defaultTogglePopoverHotKey();
 
-    return ListView(
-      padding: EdgeInsets.all(16),
-      children: [
-        _buildSectionHeader('Global Shortcuts'),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            'Work from anywhere on the Mac, even while another app is '
-            'focused.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+    return [
+      _buildSectionHeader('Global Shortcuts'),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          'Work from anywhere on the Mac, even while another app is '
+          'focused.',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
-        HotkeyCaptureField(
-          title: 'Start / Pause Timer',
-          currentHotKey: startPause,
-          onChanged: (hotKey) async {
-            setState(() {
-              userSettings.hotkeyStartPause = DesktopShellService.encodeHotKey(
-                hotKey,
-              );
-            });
-            await _saveUserSettings();
-          },
-        ),
-        HotkeyCaptureField(
-          title: 'Stop Timer',
-          currentHotKey: stop,
-          onChanged: (hotKey) async {
-            setState(() {
-              userSettings.hotkeyStop = DesktopShellService.encodeHotKey(
-                hotKey,
-              );
-            });
-            await _saveUserSettings();
-          },
-        ),
-        HotkeyCaptureField(
-          title: 'Show/Hide Popover',
-          currentHotKey: togglePopover,
-          onChanged: (hotKey) async {
-            setState(() {
-              userSettings.hotkeyTogglePopover =
-                  DesktopShellService.encodeHotKey(hotKey);
-            });
-            await _saveUserSettings();
-          },
-        ),
-      ],
-    );
+      ),
+      HotkeyCaptureField(
+        title: 'Start / Pause Timer',
+        currentHotKey: startPause,
+        onChanged: (hotKey) async {
+          setState(() {
+            userSettings.hotkeyStartPause = DesktopShellService.encodeHotKey(
+              hotKey,
+            );
+          });
+          await _saveUserSettings();
+        },
+      ),
+      HotkeyCaptureField(
+        title: 'Stop Timer',
+        currentHotKey: stop,
+        onChanged: (hotKey) async {
+          setState(() {
+            userSettings.hotkeyStop = DesktopShellService.encodeHotKey(hotKey);
+          });
+          await _saveUserSettings();
+        },
+      ),
+      HotkeyCaptureField(
+        title: 'Show/Hide Popover',
+        currentHotKey: togglePopover,
+        onChanged: (hotKey) async {
+          setState(() {
+            userSettings.hotkeyTogglePopover = DesktopShellService.encodeHotKey(
+              hotKey,
+            );
+          });
+          await _saveUserSettings();
+        },
+      ),
+    ];
   }
 
   Widget _buildSectionHeader(String title) {

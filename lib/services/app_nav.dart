@@ -9,8 +9,9 @@ class AppNav {
   static const int workoutTab = 2;
   static const int settingsTab = 3;
 
-  /// Settings → Integrations (Appearance…Audio Quality, then Integrations).
-  static const int settingsIntegrationsTab = 6;
+  /// Settings → Account (sign-in + integrations). Tabs are
+  /// General, Focus, Workout, Audio, Account.
+  static const int settingsIntegrationsTab = 4;
 
   /// Deprecated alias — prefer [settingsIntegrationsTab].
   static const int settingsAccountTab = settingsIntegrationsTab;
@@ -19,8 +20,9 @@ class AppNav {
   static final ValueNotifier<int?> requestedMainTab = ValueNotifier<int?>(null);
 
   /// Settings inner tab. Listeners clear after handling.
-  static final ValueNotifier<int?> requestedSettingsTab =
-      ValueNotifier<int?>(null);
+  static final ValueNotifier<int?> requestedSettingsTab = ValueNotifier<int?>(
+    null,
+  );
 
   static void openSettingsIntegrations() {
     requestedSettingsTab.value = null;
