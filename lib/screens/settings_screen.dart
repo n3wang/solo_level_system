@@ -12,7 +12,6 @@ import 'package:solo_level_system/widgets/palette_selector_widget.dart';
 import 'package:solo_level_system/widgets/theme_mode_selector_widget.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/utils/palette_notifier.dart';
-import 'package:solo_level_system/screens/workout_settings_screen.dart';
 import 'package:solo_level_system/widgets/common/standard_tab_app_bar.dart';
 import 'package:solo_level_system/widgets/common/settings_rect_chip.dart';
 import 'package:solo_level_system/widgets/common/on_off_toggle.dart';
@@ -883,7 +882,106 @@ class _SettingsScreenState extends State<SettingsScreen>
   }
 
   Widget _buildWorkoutTab() {
-    return WorkoutSettingsScreen();
+    String stepLabel(double v) =>
+        v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+    final unit = userSettings.workoutWeightUnit;
+
+    return ListView(
+      padding: EdgeInsets.all(16),
+      children: [
+        _buildSectionHeader('Rest Between Sets'),
+        OnOffToggleListTile(
+          title: Text('Rest timer'),
+          subtitle: Text('Count down after each completed set'),
+          value: userSettings.workoutAutoStartRest,
+          onChanged: (value) async {
+            setState(() => userSettings.workoutAutoStartRest = value);
+            await _saveUserSettings();
+          },
+        ),
+        if (userSettings.workoutAutoStartRest) ...[
+          ListTile(
+            title: Text('Default rest time'),
+            subtitle: Text(
+              '${userSettings.workoutRestSeconds}s · change per session '
+              'from the workout screen',
+            ),
+            trailing: SizedBox(
+              width: 120,
+              child: SettingsSlider(
+                value: userSettings.workoutRestSeconds
+                    .clamp(15, 180)
+                    .toDouble(),
+                min: 15,
+                max: 180,
+                divisions: 11,
+                label: '${userSettings.workoutRestSeconds}s',
+                onChanged: (value) async {
+                  setState(
+                    () => userSettings.workoutRestSeconds = value.round(),
+                  );
+                  await _saveUserSettings();
+                },
+              ),
+            ),
+          ),
+          OnOffToggleListTile(
+            title: Text('Vibrate when rest ends'),
+            subtitle: Text('Buzz when the countdown reaches zero'),
+            value: userSettings.workoutVibrateOnRestEnd,
+            onChanged: (value) async {
+              setState(() => userSettings.workoutVibrateOnRestEnd = value);
+              await _saveUserSettings();
+            },
+          ),
+        ],
+        Divider(),
+        _buildSectionHeader('Sets & Weights'),
+        SettingsRectChipGroup<bool>(
+          title: 'Set labels',
+          value: userSettings.workoutLetterSetLabels,
+          options: const [
+            SettingsRectChipOption(value: false, label: '1, 2, 3'),
+            SettingsRectChipOption(value: true, label: 'A, B, C'),
+          ],
+          onChanged: (letters) async {
+            setState(() => userSettings.workoutLetterSetLabels = letters);
+            await _saveUserSettings();
+          },
+        ),
+        const SizedBox(height: 12),
+        SettingsRectChipGroup<double>(
+          title: 'Weight −/+ step',
+          value:
+              UserSettingsModel.workoutWeightSteps.contains(
+                userSettings.workoutWeightStep,
+              )
+              ? userSettings.workoutWeightStep
+              : 2.5,
+          options: [
+            for (final s in UserSettingsModel.workoutWeightSteps)
+              SettingsRectChipOption(value: s, label: '${stepLabel(s)} $unit'),
+          ],
+          onChanged: (step) async {
+            setState(() => userSettings.workoutWeightStep = step);
+            await _saveUserSettings();
+          },
+        ),
+        const SizedBox(height: 12),
+        SettingsRectChipGroup<String>(
+          title: 'Unit for new exercises',
+          value: unit == 'lbs' ? 'lbs' : 'kg',
+          options: const [
+            SettingsRectChipOption(value: 'kg', label: 'kg'),
+            SettingsRectChipOption(value: 'lbs', label: 'lbs'),
+          ],
+          onChanged: (next) async {
+            setState(() => userSettings.workoutWeightUnit = next);
+            await _saveUserSettings();
+          },
+        ),
+      ],
+    );
   }
 
   List<Widget> _audioQualityItems() {

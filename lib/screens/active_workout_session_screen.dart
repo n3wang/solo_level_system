@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hive/hive.dart';
 import 'package:solo_level_system/models/exercise_model.dart';
+import 'package:solo_level_system/models/user_settings_model.dart';
+import 'package:solo_level_system/services/pomodoro_session_service.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
 import 'package:solo_level_system/models/workout_set_model.dart';
 import 'package:solo_level_system/models/workout_set_category_model.dart';
@@ -82,9 +84,16 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
   // ignore: unused_field
   bool _isLoading = false;
 
+  /// Workout defaults from Settings → Workout.
+  UserSettingsModel get _prefs => PomodoroSessionService.liveUserSettings();
+
   @override
   void initState() {
     super.initState();
+    // New sessions start from the saved defaults; a resumed session's
+    // snapshot overrides these in _restoreFromSnapshot.
+    _defaultRestSeconds = _prefs.workoutRestSeconds;
+    _useLetterSetLabels = _prefs.workoutLetterSetLabels;
     WidgetsBinding.instance.addObserver(this);
     final startIndex = widget.initialExerciseIndex.clamp(
       0,
@@ -230,8 +239,11 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
     );
     // There is no pause button: reopening a left session always resumes it.
     _isPaused = false;
-    _defaultRestSeconds = (snap['defaultRestSeconds'] as num?)?.toInt() ?? 60;
-    _useLetterSetLabels = snap['useLetterSetLabels'] as bool? ?? false;
+    _defaultRestSeconds =
+        (snap['defaultRestSeconds'] as num?)?.toInt() ??
+        _prefs.workoutRestSeconds;
+    _useLetterSetLabels =
+        snap['useLetterSetLabels'] as bool? ?? _prefs.workoutLetterSetLabels;
 
     final index =
         (snap['currentExerciseIndex'] as num?)?.toInt() ??
@@ -1205,7 +1217,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
       if (set.isCompleted) {
         set.completedAt = DateTime.now();
         _completedSets[exercise.id] = (_completedSets[exercise.id] ?? 0) + 1;
-        startRest = true;
+        startRest = _prefs.workoutAutoStartRest;
         restSeconds = _defaultRestSeconds;
         _selectFirstIncompleteSet(exercise.id);
       } else {
@@ -1239,7 +1251,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
       _selectFirstIncompleteSet(exercise.id);
     });
     unawaited(_persistSnapshot(immediate: true));
-    _startRestTimer(restSeconds);
+    if (_prefs.workoutAutoStartRest) _startRestTimer(restSeconds);
   }
 
   void _goToNextIncompleteExercise() {
@@ -1330,6 +1342,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
         } else {
           _isResting = false;
           timer.cancel();
+          if (_prefs.workoutVibrateOnRestEnd) HapticFeedback.vibrate();
         }
       });
     });
@@ -1541,7 +1554,7 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
           reps: sets.isNotEmpty ? sets.last.reps : 10,
           measurementType: unit,
           value: defaultValue,
-          restTimeSeconds: 60,
+          restTimeSeconds: _defaultRestSeconds,
           isCompleted: false,
         ),
       );
@@ -1798,6 +1811,8 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
         exercise != null && unit != 'none' && unit != 'seconds';
     final maxWeight = exercise == null ? null : _maxWeightForExercise(exercise);
     final weightLabel = unit == 'lbs' ? 'Weight (lbs)' : 'Weight (kg)';
+    final step = _prefs.workoutWeightStep;
+    final stepText = _formatWeightInput(step);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -1806,16 +1821,16 @@ class _ActiveWorkoutSessionScreenState extends State<ActiveWorkoutSessionScreen>
           if (canAdjustWeight) ...[
             _ShortcutStepper(
               label: weightLabel,
-              decreaseText: '−2.5',
-              increaseText: '+2.5',
+              decreaseText: '−$stepText',
+              increaseText: '+$stepText',
               midText: maxWeight == null ? null : _formatWeightInput(maxWeight),
-              onDecrease: () => _adjustSelectedWeight(exercise, -2.5),
-              onIncrease: () => _adjustSelectedWeight(exercise, 2.5),
+              onDecrease: () => _adjustSelectedWeight(exercise, -step),
+              onIncrease: () => _adjustSelectedWeight(exercise, step),
               onMid: maxWeight == null
                   ? null
                   : () => _setSelectedWeight(exercise, maxWeight),
-              decreaseTooltip: 'Decrease weight by 2.5',
-              increaseTooltip: 'Increase weight by 2.5',
+              decreaseTooltip: 'Decrease weight by $stepText',
+              increaseTooltip: 'Increase weight by $stepText',
               midTooltip: maxWeight == null
                   ? null
                   : 'Set weight to max ${_formatWeightInput(maxWeight)}',
@@ -2724,7 +2739,8 @@ class _SessionAddExerciseModalState extends State<_SessionAddExerciseModal> {
       isCustom: true,
       createdAt: now,
       tags: const ['custom'],
-      measurementUnit: 'kg',
+      measurementUnit:
+          PomodoroSessionService.liveUserSettings().workoutWeightUnit,
     );
     await box.put(exercise.id, exercise);
     if (mounted) Navigator.pop(context, exercise);

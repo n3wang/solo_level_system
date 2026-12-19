@@ -121,6 +121,12 @@ class SoloSnapshotCodec {
       'shareJournalText': s.shareJournalText,
       'publicHandle': s.publicHandle,
       'keepAwakeDuringSession': s.keepAwakeDuringSession,
+      'workoutRestSeconds': s.workoutRestSeconds,
+      'workoutAutoStartRest': s.workoutAutoStartRest,
+      'workoutVibrateOnRestEnd': s.workoutVibrateOnRestEnd,
+      'workoutLetterSetLabels': s.workoutLetterSetLabels,
+      'workoutWeightStep': s.workoutWeightStep,
+      'workoutWeightUnit': s.workoutWeightUnit,
       'journalCampaignMode': s.journalCampaignMode,
       'journalScrollMode': s.journalScrollMode,
       'journalTaskMode': s.journalTaskMode,
@@ -130,7 +136,8 @@ class SoloSnapshotCodec {
       if (s.focusmateLinkState == UserSettingsModel.focusmateLinkOn ||
           s.focusmateLinkState == UserSettingsModel.focusmateLinkOff) ...{
         'focusmateLinkState': s.focusmateLinkState,
-        'focusmateApiKey': s.focusmateLinkState == UserSettingsModel.focusmateLinkOn
+        'focusmateApiKey':
+            s.focusmateLinkState == UserSettingsModel.focusmateLinkOn
             ? s.focusmateApiKey
             : '',
         'focusmateDisplayName':
@@ -149,29 +156,45 @@ class SoloSnapshotCodec {
     s.theme = asString(map['theme']) ?? s.theme;
     s.primaryColor = asString(map['primaryColor']) ?? s.primaryColor;
     s.colorPalette = asString(map['colorPalette']) ?? s.colorPalette;
-    s.defaultWorkMinutes = asInt(map['defaultWorkMinutes'], s.defaultWorkMinutes);
-    s.defaultBreakMinutes =
-        asInt(map['defaultBreakMinutes'], s.defaultBreakMinutes);
+    s.defaultWorkMinutes = asInt(
+      map['defaultWorkMinutes'],
+      s.defaultWorkMinutes,
+    );
+    s.defaultBreakMinutes = asInt(
+      map['defaultBreakMinutes'],
+      s.defaultBreakMinutes,
+    );
     s.autoStartBreaks = asBool(map['autoStartBreaks'], s.autoStartBreaks);
     s.autoStartWork = asBool(map['autoStartWork'], s.autoStartWork);
-    s.enableNotifications =
-        asBool(map['enableNotifications'], s.enableNotifications);
+    s.enableNotifications = asBool(
+      map['enableNotifications'],
+      s.enableNotifications,
+    );
     s.enableSounds = asBool(map['enableSounds'], s.enableSounds);
-    s.notificationSound = asString(map['notificationSound']) ?? s.notificationSound;
+    s.notificationSound =
+        asString(map['notificationSound']) ?? s.notificationSound;
     s.audioQuality = asString(map['audioQuality']) ?? s.audioQuality;
     s.audioFormat = asString(map['audioFormat']) ?? s.audioFormat;
-    s.enableNoiseReduction =
-        asBool(map['enableNoiseReduction'], s.enableNoiseReduction);
-    s.playAudioDuringWork =
-        asBool(map['playAudioDuringWork'], s.playAudioDuringWork);
-    s.playAudioDuringBreaks =
-        asBool(map['playAudioDuringBreaks'], s.playAudioDuringBreaks);
+    s.enableNoiseReduction = asBool(
+      map['enableNoiseReduction'],
+      s.enableNoiseReduction,
+    );
+    s.playAudioDuringWork = asBool(
+      map['playAudioDuringWork'],
+      s.playAudioDuringWork,
+    );
+    s.playAudioDuringBreaks = asBool(
+      map['playAudioDuringBreaks'],
+      s.playAudioDuringBreaks,
+    );
     s.language = asString(map['language']) ?? s.language;
     s.dateFormat = asString(map['dateFormat']) ?? s.dateFormat;
     s.timeFormat = asString(map['timeFormat']) ?? s.timeFormat;
     s.enableAnalytics = asBool(map['enableAnalytics'], s.enableAnalytics);
-    s.autoOpenJournalAfterFocus =
-        asBool(map['autoOpenJournalAfterFocus'], s.autoOpenJournalAfterFocus);
+    s.autoOpenJournalAfterFocus = asBool(
+      map['autoOpenJournalAfterFocus'],
+      s.autoOpenJournalAfterFocus,
+    );
     s.cardAcquisitionMode =
         asString(map['cardAcquisitionMode']) ?? s.cardAcquisitionMode;
     s.sessionCompletionCardCount = asInt(
@@ -188,21 +211,50 @@ class SoloSnapshotCodec {
       map['colorBackgroundBySessionMode'],
       s.colorBackgroundBySessionMode,
     );
-    s.publicProfileEnabled =
-        asBool(map['publicProfileEnabled'], s.publicProfileEnabled);
-    s.shareNonProjectSessions =
-        asBool(map['shareNonProjectSessions'], s.shareNonProjectSessions);
+    s.publicProfileEnabled = asBool(
+      map['publicProfileEnabled'],
+      s.publicProfileEnabled,
+    );
+    s.shareNonProjectSessions = asBool(
+      map['shareNonProjectSessions'],
+      s.shareNonProjectSessions,
+    );
     s.shareJournalText = asBool(map['shareJournalText'], s.shareJournalText);
     s.publicHandle = asString(map['publicHandle']) ?? s.publicHandle;
-    s.keepAwakeDuringSession =
-        asBool(map['keepAwakeDuringSession'], s.keepAwakeDuringSession);
-    s.journalCampaignMode =
-        asBool(map['journalCampaignMode'], s.journalCampaignMode);
-    s.journalScrollMode =
-        asBool(map['journalScrollMode'], s.journalScrollMode);
+    s.keepAwakeDuringSession = asBool(
+      map['keepAwakeDuringSession'],
+      s.keepAwakeDuringSession,
+    );
+    s.workoutRestSeconds = asInt(
+      map['workoutRestSeconds'],
+      s.workoutRestSeconds,
+    ).clamp(15, 600);
+    s.workoutAutoStartRest = asBool(
+      map['workoutAutoStartRest'],
+      s.workoutAutoStartRest,
+    );
+    s.workoutVibrateOnRestEnd = asBool(
+      map['workoutVibrateOnRestEnd'],
+      s.workoutVibrateOnRestEnd,
+    );
+    s.workoutLetterSetLabels = asBool(
+      map['workoutLetterSetLabels'],
+      s.workoutLetterSetLabels,
+    );
+    final step = map['workoutWeightStep'];
+    if (step is num && step > 0) s.workoutWeightStep = step.toDouble();
+    final unit = asString(map['workoutWeightUnit']);
+    if (unit == 'kg' || unit == 'lbs') s.workoutWeightUnit = unit!;
+    s.journalCampaignMode = asBool(
+      map['journalCampaignMode'],
+      s.journalCampaignMode,
+    );
+    s.journalScrollMode = asBool(map['journalScrollMode'], s.journalScrollMode);
     s.journalTaskMode = asBool(map['journalTaskMode'], s.journalTaskMode);
-    s.journalFriendsVisibility =
-        asBool(map['journalFriendsVisibility'], s.journalFriendsVisibility);
+    s.journalFriendsVisibility = asBool(
+      map['journalFriendsVisibility'],
+      s.journalFriendsVisibility,
+    );
     if (map.containsKey('focusmateLinkState') ||
         map.containsKey('focusmateApiKey')) {
       final link = asString(map['focusmateLinkState']);
@@ -243,8 +295,10 @@ class SoloSnapshotCodec {
     c.playAudioOnRepeat = asBool(map['playAudioOnRepeat'], c.playAudioOnRepeat);
     c.randomizeAudio = asBool(map['randomizeAudio'], c.randomizeAudio);
     c.showPhotoButton = asBool(map['showPhotoButton'], c.showPhotoButton);
-    c.showAudioRecordButton =
-        asBool(map['showAudioRecordButton'], c.showAudioRecordButton);
+    c.showAudioRecordButton = asBool(
+      map['showAudioRecordButton'],
+      c.showAudioRecordButton,
+    );
     return c;
   }
 
@@ -270,12 +324,17 @@ class SoloSnapshotCodec {
     p.availablePoints = asInt(map['availablePoints'], p.availablePoints);
     p.totalPointsEarned = asInt(map['totalPointsEarned'], p.totalPointsEarned);
     p.totalPointsSpent = asInt(map['totalPointsSpent'], p.totalPointsSpent);
-    p.totalPomodoroSessions =
-        asInt(map['totalPomodoroSessions'], p.totalPomodoroSessions);
+    p.totalPomodoroSessions = asInt(
+      map['totalPomodoroSessions'],
+      p.totalPomodoroSessions,
+    );
     p.lastSessionDate = asDate(map['lastSessionDate']) ?? p.lastSessionDate;
     p.currentStreak = asInt(map['currentStreak'], p.currentStreak);
     p.longestStreak = asInt(map['longestStreak'], p.longestStreak);
-    p.dailySessionCount = _stringIntMap(map['dailySessionCount'], p.dailySessionCount);
+    p.dailySessionCount = _stringIntMap(
+      map['dailySessionCount'],
+      p.dailySessionCount,
+    );
     p.weeklyStats = _stringIntMap(map['weeklyStats'], p.weeklyStats);
     return p;
   }
@@ -374,13 +433,15 @@ class SoloSnapshotCodec {
       startTime: asDate(map['startTime']) ?? DateTime.now(),
       audioPath: asString(map['audioPath']),
       imagePath: asString(map['imagePath']),
-      dayPomodoroNumber:
-          map['dayPomodoroNumber'] == null ? null : asInt(map['dayPomodoroNumber']),
+      dayPomodoroNumber: map['dayPomodoroNumber'] == null
+          ? null
+          : asInt(map['dayPomodoroNumber']),
       duration: asString(map['duration']),
       project_id: asString(map['project_id']),
       project_name: asString(map['project_name']),
-      durationMinutes:
-          map['durationMinutes'] == null ? null : asInt(map['durationMinutes']),
+      durationMinutes: map['durationMinutes'] == null
+          ? null
+          : asInt(map['durationMinutes']),
       clientId: asString(map['clientId']),
       source: asString(map['source']),
     );
@@ -422,7 +483,10 @@ class SoloSnapshotCodec {
       endTime: asDate(map['endTime']),
       durationMinutes: asInt(map['durationMinutes']),
       completedExerciseIds: _stringList(map['completedExerciseIds']),
-      exerciseCompletedSets: _stringIntMap(map['exerciseCompletedSets'], const {}),
+      exerciseCompletedSets: _stringIntMap(
+        map['exerciseCompletedSets'],
+        const {},
+      ),
       isCompleted: asBool(map['isCompleted']),
       status: asString(map['status']) ?? 'completed',
       notes: asString(map['notes']),
@@ -464,8 +528,9 @@ class SoloSnapshotCodec {
       mediaPath: asString(map['mediaPath']),
       durationMs: map['durationMs'] == null ? null : asInt(map['durationMs']),
       projectName: asString(map['projectName']),
-      sessionMinutes:
-          map['sessionMinutes'] == null ? null : asInt(map['sessionMinutes']),
+      sessionMinutes: map['sessionMinutes'] == null
+          ? null
+          : asInt(map['sessionMinutes']),
       source: asString(map['source']) ?? 'free',
       metadata: asStringKeyedMap(map['metadata']),
     );
@@ -558,8 +623,9 @@ class SoloSnapshotCodec {
       personalRecord: asDouble(map['personalRecord']),
       personalRecordUnit: asString(map['personalRecordUnit']),
       personalRecordDate: asDate(map['personalRecordDate']),
-      lastWorkoutReps:
-          map['lastWorkoutReps'] == null ? null : _intList(map['lastWorkoutReps'], const []),
+      lastWorkoutReps: map['lastWorkoutReps'] == null
+          ? null
+          : _intList(map['lastWorkoutReps'], const []),
       lastWorkoutWeights: _nullableDoubleList(map['lastWorkoutWeights']),
       lastWorkoutDate: asDate(map['lastWorkoutDate']),
       measurementUnit: asString(map['measurementUnit']) ?? 'kg',
@@ -707,8 +773,9 @@ class SoloSnapshotCodec {
       purchasedAt: asDate(map['purchasedAt']),
       timesPurchased: asInt(map['timesPurchased']),
       isRecurring: asBool(map['isRecurring'], true),
-      maxPurchases:
-          map['maxPurchases'] == null ? null : asInt(map['maxPurchases']),
+      maxPurchases: map['maxPurchases'] == null
+          ? null
+          : asInt(map['maxPurchases']),
       metadata: asStringKeyedMap(map['metadata']),
       tags: _stringList(map['tags']),
       priority: asInt(map['priority']),
@@ -725,8 +792,9 @@ class SoloSnapshotCodec {
       'targetId': h.targetId,
       'frequency': h.frequency,
       'targetCount': h.targetCount,
-      'completedDates':
-          h.completedDates.map((d) => d.toIso8601String()).toList(),
+      'completedDates': h.completedDates
+          .map((d) => d.toIso8601String())
+          .toList(),
       'createdAt': h.createdAt.toIso8601String(),
       'archivedAt': h.archivedAt?.toIso8601String(),
       'isActive': h.isActive,
@@ -786,8 +854,9 @@ class SoloSnapshotCodec {
       'imageIndex': c.imageIndex,
       'metadata': c.metadata,
       'acquisitionCount': c.acquisitionCount,
-      'acquisitionHistory':
-          c.acquisitionHistory.map((d) => d.toIso8601String()).toList(),
+      'acquisitionHistory': c.acquisitionHistory
+          .map((d) => d.toIso8601String())
+          .toList(),
       'unlockTargetId': c.unlockTargetId,
       'rarity': c.rarity,
       'isStarter': c.isStarter,
@@ -826,8 +895,9 @@ class SoloSnapshotCodec {
       'isAcquired': c.isAcquired,
       'acquiredAt': c.acquiredAt?.toIso8601String(),
       'acquisitionCount': c.acquisitionCount,
-      'acquisitionHistory':
-          c.acquisitionHistory.map((d) => d.toIso8601String()).toList(),
+      'acquisitionHistory': c.acquisitionHistory
+          .map((d) => d.toIso8601String())
+          .toList(),
       'updatedAt': (c.acquiredAt ?? c.createdAt).toUtc().toIso8601String(),
     };
   }
@@ -846,8 +916,7 @@ class SoloSnapshotCodec {
       'isActive': room.isActive,
       'createdAt': room.createdAt.toIso8601String(),
       'selectedTracks': config.selectedTracks,
-      'selectedVisuals':
-          config.selectedVisuals.map((v) => v.toMap()).toList(),
+      'selectedVisuals': config.selectedVisuals.map((v) => v.toMap()).toList(),
       'volume': config.volume,
       'phrases': config.phrases,
       'updatedAt': room.createdAt.toUtc().toIso8601String(),
@@ -895,7 +964,10 @@ class SoloSnapshotCodec {
     );
   }
 
-  static Map<String, int> _stringIntMap(dynamic raw, Map<String, int> fallback) {
+  static Map<String, int> _stringIntMap(
+    dynamic raw,
+    Map<String, int> fallback,
+  ) {
     if (raw is! Map) return Map<String, int>.from(fallback);
     final out = <String, int>{};
     raw.forEach((k, v) => out[k.toString()] = asInt(v));
@@ -922,8 +994,6 @@ class SoloSnapshotCodec {
 
   static List<double?>? _nullableDoubleList(dynamic raw) {
     if (raw is! List) return null;
-    return [
-      for (final item in raw) item == null ? null : asDouble(item),
-    ];
+    return [for (final item in raw) item == null ? null : asDouble(item)];
   }
 }

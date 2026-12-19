@@ -61,13 +61,19 @@ class UserSettingsModelAdapter extends TypeAdapter<UserSettingsModel> {
       journalScrollMode: fields[41] as bool? ?? false,
       journalTaskMode: fields[42] as bool? ?? false,
       journalFriendsVisibility: fields[43] as bool? ?? false,
+      workoutRestSeconds: (fields[44] as num?)?.toInt() ?? 60,
+      workoutAutoStartRest: fields[45] as bool? ?? true,
+      workoutVibrateOnRestEnd: fields[46] as bool? ?? true,
+      workoutLetterSetLabels: fields[47] as bool? ?? false,
+      workoutWeightStep: (fields[48] as num?)?.toDouble() ?? 2.5,
+      workoutWeightUnit: fields[49] as String? ?? 'kg',
     );
   }
 
   @override
   void write(BinaryWriter writer, UserSettingsModel obj) {
     writer
-      ..writeByte(44)
+      ..writeByte(50)
       ..writeByte(0)
       ..write(obj.theme)
       ..writeByte(1)
@@ -155,7 +161,19 @@ class UserSettingsModelAdapter extends TypeAdapter<UserSettingsModel> {
       ..writeByte(42)
       ..write(obj.journalTaskMode)
       ..writeByte(43)
-      ..write(obj.journalFriendsVisibility);
+      ..write(obj.journalFriendsVisibility)
+      ..writeByte(44)
+      ..write(obj.workoutRestSeconds)
+      ..writeByte(45)
+      ..write(obj.workoutAutoStartRest)
+      ..writeByte(46)
+      ..write(obj.workoutVibrateOnRestEnd)
+      ..writeByte(47)
+      ..write(obj.workoutLetterSetLabels)
+      ..writeByte(48)
+      ..write(obj.workoutWeightStep)
+      ..writeByte(49)
+      ..write(obj.workoutWeightUnit);
   }
 
   @override

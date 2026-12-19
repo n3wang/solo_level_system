@@ -10,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/models/exercise_model.dart';
 import 'package:solo_level_system/models/workout_set_category_model.dart';
+import 'package:solo_level_system/services/pomodoro_session_service.dart';
 import 'package:solo_level_system/utils/exercise_tag_semantics.dart';
 import 'package:solo_level_system/widgets/exercise_image_library_picker.dart';
 import 'package:solo_level_system/widgets/exercise_set_membership_toggle.dart';
@@ -73,7 +74,9 @@ class _AddEditExerciseScreenState extends State<AddEditExerciseScreen>
   bool _isLoading = false;
   bool _showOptionalFields = true;
   bool _isBookmarked = false;
-  String _measurementUnit = 'kg';
+  // New exercises start in the unit chosen in Settings → Workout.
+  String _measurementUnit =
+      PomodoroSessionService.liveUserSettings().workoutWeightUnit;
   String? _imageUrl;
 
   @override
@@ -537,10 +540,7 @@ class _AddEditExerciseScreenState extends State<AddEditExerciseScreen>
 
   Future<void> _pickFromPhoneLibrary() async {
     if (kIsWeb) {
-      showAppSnack(
-        context,
-        text: 'Phone library is not available on web',
-      );
+      showAppSnack(context, text: 'Phone library is not available on web');
       return;
     }
 
@@ -572,10 +572,7 @@ class _AddEditExerciseScreenState extends State<AddEditExerciseScreen>
       setState(() => _imageUrl = saved.path);
     } catch (e) {
       if (!mounted) return;
-      showAppSnack(
-      context,
-      text: 'Could not pick image: $e',
-    );
+      showAppSnack(context, text: 'Could not pick image: $e');
     }
   }
 
@@ -683,10 +680,7 @@ class _AddEditExerciseScreenState extends State<AddEditExerciseScreen>
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
-      showAppSnack(
-        context,
-        text: 'Error saving exercise: $e',
-      );
+      showAppSnack(context, text: 'Error saving exercise: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -749,17 +743,11 @@ class _AddEditExerciseScreenState extends State<AddEditExerciseScreen>
         _isLoading = false;
       });
 
-      showAppSnack(
-        context,
-        text: 'Exercise duplicated — editing copy',
-      );
+      showAppSnack(context, text: 'Exercise duplicated — editing copy');
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      showAppSnack(
-        context,
-        text: 'Error duplicating exercise: $e',
-      );
+      showAppSnack(context, text: 'Error duplicating exercise: $e');
     }
   }
 }

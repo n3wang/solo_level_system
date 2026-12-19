@@ -50,7 +50,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   _ProgressData _selectedProgressData = _ProgressData.focus;
   late final Future<void> _collectionBoxesFuture;
 
-  static const _baseLabels = ['Collection', 'Progress', 'Social', 'Overview'];
+  static const _baseLabels = ['Collection', 'Progress', 'Social'];
 
   @override
   void initState() {
@@ -94,33 +94,27 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           : null,
       body: Column(
         children: [
-          if (_tabController.index == 1 || _tabController.index == 3)
+          if (_tabController.index == 1)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppUiSizes.lg,
                 vertical: AppUiSizes.sm,
               ),
-              child: _tabController.index == 1
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: StatsPeriodChips(
-                            value: _selectedPeriod,
-                            onChanged: (period) =>
-                                setState(() => _selectedPeriod = period),
-                          ),
-                        ),
-                        const SizedBox(width: AppUiSizes.md),
-                        _buildProgressDataSwitcher(),
-                      ],
-                    )
-                  : StatsPeriodChips(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: StatsPeriodChips(
                       value: _selectedPeriod,
                       onChanged: (period) =>
                           setState(() => _selectedPeriod = period),
                     ),
+                  ),
+                  const SizedBox(width: AppUiSizes.md),
+                  _buildProgressDataSwitcher(),
+                ],
+              ),
             ),
           Expanded(
             child: TabBarView(
@@ -129,7 +123,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                 _buildCollectionTab(),
                 _buildProgressTab(),
                 const SocialScreen(),
-                _buildOverviewTab(),
               ],
             ),
           ),
@@ -166,6 +159,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      _buildCompactOverview(),
+                      const SizedBox(height: AppUiSizes.lg),
                       _CollectionNewCardsSection(catalog: catalog),
                       // Extra space so FAB does not cover the last row.
                       const SizedBox(height: 72),
@@ -180,56 +175,34 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     );
   }
 
-  Widget _buildOverviewTab() {
-    return FutureBuilder(
-      future: _collectionBoxesFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (snapshot.hasError) {
-          return Center(child: Text('Error loading data: ${snapshot.error}'));
-        }
-
+  /// Former Overview tab, squeezed to the top of Collection: last-7-days
+  /// heatmap (workout + focus rows) and this week's six stats in one row.
+  Widget _buildCompactOverview() {
+    return ValueListenableBuilder(
+      valueListenable: Hive.box<PomodoroModel>('pomodoros').listenable(),
+      builder: (context, pomodoroBox, _) {
         return ValueListenableBuilder(
-          valueListenable: Hive.box<PomodoroModel>('pomodoros').listenable(),
-          builder: (context, pomodoroBox, _) {
-            return ValueListenableBuilder(
-              valueListenable: Hive.box<WorkoutSessionModel>(
-                'workoutSessions',
-              ).listenable(),
-              builder: (context, workoutBox, _) {
-                final pomodoros = DevData.visibleOnly(
-                  pomodoroBox.values,
-                  idOf: (_) => null,
-                  projectIdOf: (p) => p.project_id,
-                );
-                final workouts = DevData.visibleOnly(
-                  workoutBox.values,
-                  idOf: (s) => s.id,
-                  tagsOf: (s) => s.tags,
-                );
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppUiSizes.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildWeeklyOverview(pomodoros, workouts),
-                      const SizedBox(height: AppUiSizes.xxl),
-                      _buildFocusStats(
-                        _filterSessionsByPeriod(pomodoros),
-                        _filterSessionsByPreviousPeriod(pomodoros),
-                      ),
-                      const SizedBox(height: AppUiSizes.xxl),
-                      _buildWorkoutStats(
-                        _filterWorkoutsByPeriod(workouts),
-                        _filterWorkoutsByPreviousPeriod(workouts),
-                      ),
-                    ],
-                  ),
-                );
-              },
+          valueListenable: Hive.box<WorkoutSessionModel>(
+            'workoutSessions',
+          ).listenable(),
+          builder: (context, workoutBox, _) {
+            final pomodoros = DevData.visibleOnly(
+              pomodoroBox.values,
+              idOf: (_) => null,
+              projectIdOf: (p) => p.project_id,
+            );
+            final workouts = DevData.visibleOnly(
+              workoutBox.values,
+              idOf: (s) => s.id,
+              tagsOf: (s) => s.tags,
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildCompactHeatmap(pomodoros, workouts),
+                const SizedBox(height: AppUiSizes.sm),
+                _buildCompactWeekStats(pomodoros, workouts),
+              ],
             );
           },
         );
@@ -237,117 +210,231 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     );
   }
 
-  Widget _buildWeeklyOverview(
+  Widget _buildCompactHeatmap(
     List<PomodoroModel> pomodoros,
     List<WorkoutSessionModel> workouts,
   ) {
     final today = DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
-    final days = List.generate(
-      HeatmapLayout.cellCount,
-      (index) => todayDate.subtract(
-        Duration(days: HeatmapLayout.cellCount - 1 - index),
-      ),
-    );
-    final focusMinutes = days
-        .map(
-          (day) => pomodoros
-              .where((session) => _isSameDay(session.startTime, day))
-              .fold<int>(0, (total, session) => total + session.minutesSpent),
-        )
-        .toList();
-    final workoutMinutes = days
-        .map(
-          (day) => workouts
-              .where(
-                (session) =>
-                    session.isCompleted && _isSameDay(session.startTime, day),
-              )
-              .fold<int>(
-                0,
-                (total, session) => total + session.durationMinutes,
-              ),
-        )
-        .toList();
-    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    int dayIndex(DateTime t) =>
+        todayDate.difference(DateTime(t.year, t.month, t.day)).inDays;
+
+    // Minutes per day, keyed by days-ago (0 = today), built in one pass.
+    final focusByAgo = <int, int>{};
+    for (final s in pomodoros) {
+      final ago = dayIndex(s.startTime);
+      if (ago >= 0) focusByAgo[ago] = (focusByAgo[ago] ?? 0) + s.minutesSpent;
+    }
+    final workoutByAgo = <int, int>{};
+    for (final s in workouts) {
+      if (!s.isCompleted) continue;
+      final ago = dayIndex(s.startTime);
+      if (ago >= 0) {
+        workoutByAgo[ago] = (workoutByAgo[ago] ?? 0) + s.durationMinutes;
+      }
+    }
+
+    const dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final workoutColor = AppColorPalette.color1;
     final focusColor = AppColorPalette.color2;
+    const gap = 3.0;
+    const labelWidth = 18.0;
+    const targetCell = 24.0;
+    const minDays = HeatmapLayout.cellCount;
+    // Grid may use up to this share of the width; extra room → more history.
+    const widthShare = 0.92;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final layout = HeatmapLayout.forWidth(constraints.maxWidth);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        final usable = constraints.maxWidth * widthShare - labelWidth;
+        // Fixed-size cells; as many days as fit (never fewer than a week).
+        final fitCount = ((usable + gap) / (targetCell + gap)).floor();
+        final count = fitCount < minDays ? minDays : fitCount;
+        // On very narrow screens shrink cells so a full week still fits.
+        final cell = fitCount < minDays
+            ? ((usable - gap * (minDays - 1)) / minDays).clamp(14.0, targetCell)
+            : targetCell;
+        final days = [
+          for (var ago = count - 1; ago >= 0; ago--)
+            todayDate.subtract(Duration(days: ago)),
+        ];
+        final focusMinutes = [
+          for (var ago = count - 1; ago >= 0; ago--) focusByAgo[ago] ?? 0,
+        ];
+        final workoutMinutes = [
+          for (var ago = count - 1; ago >= 0; ago--) workoutByAgo[ago] ?? 0,
+        ];
+
+        // Icon in the row's color stands in for the old legend chips.
+        Widget row(IconData icon, Color color, List<int> values, String tip) {
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: labelWidth,
+                child: Tooltip(
+                  message: tip,
+                  child: Icon(icon, size: 14, color: color),
+                ),
+              ),
+              const SizedBox(width: gap),
+              _buildHeatmapRow(
+                color: color,
+                values: values,
+                cellSize: cell,
+                gap: gap,
+              ),
+            ],
+          );
+        }
+
+        final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontSize: 9,
+          color: AppColorPalette.textSecondary,
+        );
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              row(
+                Icons.fitness_center,
+                workoutColor,
+                workoutMinutes,
+                'Workout minutes',
+              ),
+              const SizedBox(height: gap),
+              row(
+                Icons.timer_outlined,
+                focusColor,
+                focusMinutes,
+                'Focus minutes',
+              ),
+              const SizedBox(height: 2),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(width: labelWidth + gap),
+                  for (var i = 0; i < days.length; i++) ...[
+                    if (i > 0) const SizedBox(width: gap),
+                    SizedBox(
+                      width: cell,
+                      child: Text(
+                        dayLetters[days[i].weekday - 1],
+                        textAlign: TextAlign.center,
+                        style: i == days.length - 1
+                            ? labelStyle?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              )
+                            : labelStyle,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// This week's focus (3) and workout (3) totals as one row of mini tiles.
+  Widget _buildCompactWeekStats(
+    List<PomodoroModel> pomodoros,
+    List<WorkoutSessionModel> workouts,
+  ) {
+    final range = StatsPeriodRange.forPeriod(StatsPeriod.week);
+    final focus = pomodoros.where((s) => range.contains(s.startTime)).toList();
+    final done = workouts
+        .where((s) => s.isCompleted && range.contains(s.startTime))
+        .toList();
+    final focusMinutes = focus.fold<int>(0, (t, s) => t + s.minutesSpent);
+    final workoutMinutes = done.fold<int>(0, (t, s) => t + s.durationMinutes);
+    final days = StatsPeriodRange.dayCount(StatsPeriod.week);
+    final sets = done
+        .map((s) => workoutSetGroupId(s.additionalData, s.routineId))
+        .whereType<String>()
+        .toSet()
+        .length;
+    final focusColor = AppColorPalette.color2;
+    final workoutColor = AppColorPalette.color1;
+
+    final tiles = [
+      (Icons.play_circle_outline, '${focus.length}', 'sessions', focusColor),
+      (Icons.timer_outlined, '$focusMinutes', 'focus min', focusColor),
+      (
+        Icons.trending_up,
+        '${(focusMinutes / days).round()}',
+        'min/day',
+        focusColor,
+      ),
+      (Icons.fitness_center, '${done.length}', 'workouts', workoutColor),
+      (Icons.schedule, '$workoutMinutes', 'gym min', workoutColor),
+      (Icons.list_alt, '$sets', 'sets', workoutColor),
+    ];
+
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'This week',
+          style: theme.textTheme.labelSmall?.copyWith(
+            fontSize: 9,
+            color: AppColorPalette.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Row(
           children: [
-            Center(
-              child: SizedBox(
-                width: layout.totalWidth,
-                child: Column(
-                  children: [
-                    _buildHeatmapRow(
-                      color: workoutColor,
-                      values: workoutMinutes,
-                      cellSize: layout.cellSize,
-                      gap: layout.gap,
-                    ),
-                    SizedBox(height: layout.gap),
-                    _buildHeatmapRow(
-                      color: focusColor,
-                      values: focusMinutes,
-                      cellSize: layout.cellSize,
-                      gap: layout.gap,
-                    ),
-                    const SizedBox(height: AppUiSizes.sm),
-                    Row(
-                      children: [
-                        for (var index = 0; index < days.length; index++) ...[
-                          if (index > 0) SizedBox(width: layout.gap),
-                          SizedBox(
-                            width: layout.cellSize,
-                            child: Column(
-                              children: [
-                                Text(
-                                  dayNames[days[index].weekday - 1],
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.labelMedium
-                                      ?.copyWith(
-                                        fontSize: AppColorPalette.fontSizeSmall,
-                                        fontWeight: index == days.length - 1
-                                            ? FontWeight.w700
-                                            : null,
-                                      ),
-                                ),
-                                Text(
-                                  '${days[index].month}/${days[index].day}',
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(
-                                        fontSize:
-                                            AppColorPalette.fontSizeXSmall,
-                                        color: AppColorPalette.textSecondary,
-                                      ),
-                                ),
-                              ],
+            for (var i = 0; i < tiles.length; i++) ...[
+              if (i > 0) const SizedBox(width: AppUiSizes.xxs),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(AppUiSizes.radiusSm),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(tiles[i].$1, size: 11, color: tiles[i].$4),
+                          const SizedBox(width: 2),
+                          Flexible(
+                            child: Text(
+                              tiles[i].$2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
                         ],
-                      ],
-                    ),
-                  ],
+                      ),
+                      Text(
+                        tiles[i].$3,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 8.5,
+                          color: AppColorPalette.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: AppUiSizes.md),
-            Row(
-              children: [
-                _buildMinutesLegendChip('workout', workoutColor),
-                const SizedBox(width: AppUiSizes.sm),
-                _buildMinutesLegendChip('focus', focusColor),
-              ],
-            ),
+            ],
           ],
-        );
-      },
+        ),
+      ],
     );
   }
 
@@ -378,24 +465,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
       );
     }
     return Row(children: cells);
-  }
-
-  Widget _buildMinutesLegendChip(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(AppUiSizes.buttonRadius),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
   }
 
   Widget _buildDayMinuteChip(
@@ -430,11 +499,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
             ),
     );
   }
-
-  bool _isSameDay(DateTime first, DateTime second) =>
-      first.year == second.year &&
-      first.month == second.month &&
-      first.day == second.day;
 
   Widget _buildProgressDataSwitcher() {
     return IconToggleGroup<_ProgressData>(

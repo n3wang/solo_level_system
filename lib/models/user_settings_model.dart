@@ -183,6 +183,32 @@ class UserSettingsModel extends HiveObject {
   @HiveField(43)
   bool journalFriendsVisibility;
 
+  /// Workout: rest countdown (seconds) each new session starts with.
+  @HiveField(44)
+  int workoutRestSeconds;
+
+  /// Workout: run a rest countdown after each completed set (off = none).
+  @HiveField(45)
+  bool workoutAutoStartRest;
+
+  /// Workout: vibrate when the rest countdown reaches zero.
+  @HiveField(46)
+  bool workoutVibrateOnRestEnd;
+
+  /// Workout: label sets A, B, C… instead of 1, 2, 3… by default.
+  @HiveField(47)
+  bool workoutLetterSetLabels;
+
+  /// Workout: amount the weight −/+ buttons change a set by.
+  @HiveField(48)
+  double workoutWeightStep;
+
+  /// Workout: unit ('kg' / 'lbs') for exercises created on the spot.
+  @HiveField(49)
+  String workoutWeightUnit;
+
+  static const workoutWeightSteps = [1.0, 2.5, 5.0];
+
   UserSettingsModel({
     this.theme = 'system',
     this.primaryColor = 'green',
@@ -228,8 +254,14 @@ class UserSettingsModel extends HiveObject {
     this.journalScrollMode = false,
     this.journalTaskMode = false,
     this.journalFriendsVisibility = false,
+    this.workoutRestSeconds = 60,
+    this.workoutAutoStartRest = true,
+    this.workoutVibrateOnRestEnd = true,
+    this.workoutLetterSetLabels = false,
+    this.workoutWeightStep = 2.5,
+    this.workoutWeightUnit = 'kg',
   }) : rogueChallengeList =
-            rogueChallengeList ?? List<String>.from(RogueChallengeDefaults.base);
+           rogueChallengeList ?? List<String>.from(RogueChallengeDefaults.base);
 
   CardAcquisitionMode get acquisitionMode =>
       CardAcquisitionMode.fromWire(cardAcquisitionMode);
