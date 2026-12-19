@@ -101,7 +101,8 @@ class _ExpressionParser {
     while (index < source.length) {
       final char = source[index];
       final code = char.codeUnitAt(0);
-      final valid = code >= 65 && code <= 90 ||
+      final valid =
+          code >= 65 && code <= 90 ||
           code >= 97 && code <= 122 ||
           code >= 48 && code <= 57 ||
           char == '_';

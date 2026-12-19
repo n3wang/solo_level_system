@@ -11,8 +11,7 @@ List<PomodoroModel> todayCompletedPomodoros() {
     return start.year == today.year &&
         start.month == today.month &&
         start.day == today.day;
-  }).toList()
-    ..sort((a, b) => a.startTime.compareTo(b.startTime));
+  }).toList()..sort((a, b) => a.startTime.compareTo(b.startTime));
   return completed;
 }
 

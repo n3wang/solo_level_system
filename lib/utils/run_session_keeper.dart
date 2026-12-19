@@ -27,6 +27,10 @@ class RunSessionKeeper with WidgetsBindingObserver {
   final ValueNotifier<int> revision = ValueNotifier<int>(0);
 
   RunSession? session;
+
+  /// Newest GPS fix, kept even when the track rejects it (poor accuracy,
+  /// paused run), so the map can still show where the runner is.
+  TrackPoint? lastFix;
   Timer? _timer;
   bool _observing = false;
 
@@ -51,8 +55,9 @@ class RunSessionKeeper with WidgetsBindingObserver {
 
   void _onPoint(TrackPoint point) {
     final current = session;
-    if (current == null || current.status != 'active') return;
-    current.addTrackPoint(point);
+    if (current == null) return;
+    lastFix = point;
+    if (current.status == 'active') current.addTrackPoint(point);
     revision.value++;
   }
 
@@ -76,6 +81,7 @@ class RunSessionKeeper with WidgetsBindingObserver {
     _timer?.cancel();
     _timer = null;
     session = null;
+    lastFix = null;
     await sensors.stop();
     if (_observing) {
       WidgetsBinding.instance.removeObserver(this);

@@ -101,10 +101,10 @@ class CaseMathVariableBinding {
   const CaseMathVariableBinding.random(
     this.randomRange, {
     this.format = CaseMathValueFormat.number,
-  })  : valueId = null,
-        tableId = null,
-        entityRef = null,
-        yearOffset = 0;
+  }) : valueId = null,
+       tableId = null,
+       entityRef = null,
+       yearOffset = 0;
 
   final String? valueId;
   final String? tableId;
@@ -177,8 +177,8 @@ class CaseMathCaseDefinition {
 
   /// Flat metric list (primarily for Case 1 helpers / tests).
   List<CaseMathValueDefinition> get values => [
-        for (final table in tables) ...table.metrics,
-      ];
+    for (final table in tables) ...table.metrics,
+  ];
 }
 
 /// Runtime entity inside a table (company, product, or cost line).
@@ -196,8 +196,7 @@ class CaseMathEntityData {
   final Map<String, List<double>> values;
 
   List<double> series(String valueId) => values[valueId]!;
-  double at(String valueId, [int yearIndex = 0]) =>
-      values[valueId]![yearIndex];
+  double at(String valueId, [int yearIndex = 0]) => values[valueId]![yearIndex];
 }
 
 /// One generated table ready for display.
@@ -322,10 +321,7 @@ class CaseMathFormulaHighlight {
 }
 
 class CaseMathSolutionPart {
-  const CaseMathSolutionPart({
-    required this.text,
-    this.highlight,
-  });
+  const CaseMathSolutionPart({required this.text, this.highlight});
 
   final String text;
   final CaseMathFormulaHighlight? highlight;
@@ -371,10 +367,7 @@ class CaseMathScoreResult {
 
 /// A successful calculator evaluation (`expression` → `result`).
 class CaseMathComputation {
-  const CaseMathComputation({
-    required this.expression,
-    required this.result,
-  });
+  const CaseMathComputation({required this.expression, required this.result});
 
   final String expression;
   final double result;

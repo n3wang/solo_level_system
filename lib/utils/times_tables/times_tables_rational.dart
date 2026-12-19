@@ -1,7 +1,7 @@
 /// Exact rational used by times-tables answers (integers or a/b).
 class TimesRational {
   const TimesRational(this.numerator, this.denominator)
-      : assert(denominator != 0, 'denominator must not be zero');
+    : assert(denominator != 0, 'denominator must not be zero');
 
   final int numerator;
   final int denominator;
@@ -43,9 +43,9 @@ class TimesRational {
   }
 
   TimesRational operator *(TimesRational other) => TimesRational(
-        numerator * other.numerator,
-        denominator * other.denominator,
-      ).reduced;
+    numerator * other.numerator,
+    denominator * other.denominator,
+  ).reduced;
 
   TimesRational operator /(TimesRational other) {
     if (other.numerator == 0) {

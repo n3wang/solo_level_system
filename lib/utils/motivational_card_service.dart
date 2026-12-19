@@ -152,7 +152,8 @@ class MotivationalCardService {
   // Save image to app directory
   Future<String> _saveImage(String sourcePath) async {
     final dir = await getApplicationDocumentsDirectory();
-    final fileName = 'motivational_card_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final fileName =
+        'motivational_card_${DateTime.now().millisecondsSinceEpoch}.jpg';
     final newPath = '${dir.path}/$fileName';
     final newFile = await File(sourcePath).copy(newPath);
     return newFile.path;

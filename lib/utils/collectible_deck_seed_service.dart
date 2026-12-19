@@ -246,8 +246,8 @@ class CollectibleDeckSeedService {
         final yearLabel = parsedYear == null && yearRaw.isNotEmpty
             ? yearRaw
             : (yearEnd.isNotEmpty && parsedYear != null
-                ? '$yearRaw–$yearEnd'
-                : '');
+                  ? '$yearRaw–$yearEnd'
+                  : '');
 
         await _upsert(
           box,
@@ -352,10 +352,7 @@ class CollectibleDeckSeedService {
       ..category = card.category
       ..pointsCost = card.pointsCost
       ..rarity = card.rarity
-      ..metadata = {
-        ...card.metadata,
-        if (bookmarked) 'isBookmarked': true,
-      };
+      ..metadata = {...card.metadata, if (bookmarked) 'isBookmarked': true};
     await existing.save();
   }
 

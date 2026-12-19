@@ -30,9 +30,9 @@ class PhyEntry {
 
   /// Converts to a map for storage. Only includes linkedCardId if non-null.
   Map<String, dynamic> toJson() => {
-        'text': text,
-        if (linkedCardId != null) 'linkedCardId': linkedCardId,
-      };
+    'text': text,
+    if (linkedCardId != null) 'linkedCardId': linkedCardId,
+  };
 
   /// Returns simple string if no link, otherwise full map.
   dynamic toStorage() => linkedCardId == null ? text : toJson();
@@ -122,11 +122,9 @@ class CatalogCard {
   /// Wire string of [type] (matches the hub filter values).
   String get typeWire => type.wire;
 
-  bool get hasPlaceLabel =>
-      placeLabel != null && placeLabel!.trim().isNotEmpty;
+  bool get hasPlaceLabel => placeLabel != null && placeLabel!.trim().isNotEmpty;
 
-  bool get hasYearLabel =>
-      yearLabel != null && yearLabel!.trim().isNotEmpty;
+  bool get hasYearLabel => yearLabel != null && yearLabel!.trim().isNotEmpty;
 
   /// True when there is at least one catalog fact worth showing in detail.
   bool get hasCatalogFacts =>
@@ -238,8 +236,9 @@ class CardRepository {
       exerciseImages: exerciseImages,
       year: year,
       yearKind: yearKind != null && yearKind.isNotEmpty ? yearKind : null,
-      placeLabel:
-          placeLabel != null && placeLabel.isNotEmpty ? placeLabel : null,
+      placeLabel: placeLabel != null && placeLabel.isNotEmpty
+          ? placeLabel
+          : null,
       yearLabel: yearLabel != null && yearLabel.isNotEmpty ? yearLabel : null,
       imageRotateDegrees: imageRotateDegrees,
     );

@@ -31,8 +31,7 @@ class StackedBarBucket {
     required this.valuesBySeries,
   });
 
-  double get total =>
-      valuesBySeries.values.fold<double>(0, (a, b) => a + b);
+  double get total => valuesBySeries.values.fold<double>(0, (a, b) => a + b);
 }
 
 class StackedChartData {
@@ -41,9 +40,7 @@ class StackedChartData {
 
   const StackedChartData({required this.series, required this.buckets});
 
-  Map<String, Color> get colorById => {
-        for (final s in series) s.id: s.color,
-      };
+  Map<String, Color> get colorById => {for (final s in series) s.id: s.color};
 }
 
 class StreakStats {
@@ -131,10 +128,11 @@ List<StatsSeriesMeta> buildTopSeries({
   required String Function(String id) defaultLabel,
   int maxNamed = 5,
 }) {
-  final named = totalsById.entries
-      .where((e) => e.key != StatsSeriesId.def && e.value > 0)
-      .toList()
-    ..sort((a, b) => b.value.compareTo(a.value));
+  final named =
+      totalsById.entries
+          .where((e) => e.key != StatsSeriesId.def && e.value > 0)
+          .toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
 
   final top = named.take(maxNamed).toList();
   final topIds = top.map((e) => e.key).toSet();
@@ -279,11 +277,7 @@ List<_ChartBucketDef> _chartBuckets(StatsPeriod period, DateTime now) {
       while (cursor.isBefore(nextMonth)) {
         final end = cursor.add(const Duration(days: 7));
         buckets.add(
-          _ChartBucketDef(
-            label: 'W$weekNum',
-            start: cursor,
-            endExclusive: end,
-          ),
+          _ChartBucketDef(label: 'W$weekNum', start: cursor, endExclusive: end),
         );
         cursor = end;
         weekNum++;
@@ -291,7 +285,18 @@ List<_ChartBucketDef> _chartBuckets(StatsPeriod period, DateTime now) {
       return buckets;
     case StatsPeriod.year:
       const names = [
-        'J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D',
+        'J',
+        'F',
+        'M',
+        'A',
+        'M',
+        'J',
+        'J',
+        'A',
+        'S',
+        'O',
+        'N',
+        'D',
       ];
       return [
         for (var m = 1; m <= 12; m++)
@@ -370,7 +375,10 @@ StreakStats computeStreakStats({
 }
 
 /// Set-type id stored on workout sessions (preferred), else [routineId].
-String? workoutSetGroupId(Map<String, dynamic> additionalData, String routineId) {
+String? workoutSetGroupId(
+  Map<String, dynamic> additionalData,
+  String routineId,
+) {
   final fromMeta = additionalData['setCategoryId'];
   if (fromMeta is String && fromMeta.isNotEmpty) return fromMeta;
   if (routineId.isNotEmpty) return routineId;

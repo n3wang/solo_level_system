@@ -5,7 +5,8 @@ import 'package:flutter/services.dart';
 
 /// Service for finding and playing exercise audio files
 class ExerciseAudioService {
-  static final ExerciseAudioService _instance = ExerciseAudioService._internal();
+  static final ExerciseAudioService _instance =
+      ExerciseAudioService._internal();
   factory ExerciseAudioService() => _instance;
   ExerciseAudioService._internal();
 
@@ -42,7 +43,7 @@ class ExerciseAudioService {
   /// Returns the full path to the audio file if it exists
   Future<String?> getExerciseAudioPath(String? audioFile) async {
     print('[AudioService] getExerciseAudioPath called with: $audioFile');
-    
+
     if (audioFile == null || audioFile.isEmpty) {
       print('[AudioService] audioFile is null or empty');
       return null;
@@ -54,7 +55,9 @@ class ExerciseAudioService {
     if (audioFile.startsWith('assets/') || audioFile.startsWith('audio/')) {
       final audioPath = _normalizeAssetPath(audioFile);
       final bundleKey = _bundleLoadKey(audioPath);
-      print('[AudioService] audioFile starts with "assets/" or "audio/", checking path: $audioPath');
+      print(
+        '[AudioService] audioFile starts with "assets/" or "audio/", checking path: $audioPath',
+      );
       if (bundleKey != audioPath) {
         print('[AudioService] Web bundle key: $bundleKey');
       }
@@ -72,11 +75,13 @@ class ExerciseAudioService {
     // Otherwise, assume it's in the workouts folder
     final finalPath = _normalizeAssetPath(audioFile);
     final bundleKey = _bundleLoadKey(finalPath);
-    print('[AudioService] audioFile does not start with "audio/", constructing path: $finalPath');
+    print(
+      '[AudioService] audioFile does not start with "audio/", constructing path: $finalPath',
+    );
     if (bundleKey != finalPath) {
       print('[AudioService] Web bundle key: $bundleKey');
     }
-    
+
     try {
       await rootBundle.load(bundleKey);
       print('[AudioService] ✓ Audio file FOUND at: $finalPath');
@@ -88,11 +93,12 @@ class ExerciseAudioService {
     }
   }
 
-
   /// Play exercise audio using the audioFile from ExerciseModel
   Future<void> playExerciseAudio(String? audioFile) async {
-    print('[AudioService] playExerciseAudio called with audioFile from model: "$audioFile"');
-    
+    print(
+      '[AudioService] playExerciseAudio called with audioFile from model: "$audioFile"',
+    );
+
     if (audioFile == null || audioFile.isEmpty) {
       print('[AudioService] ✗ Cannot play audio: audioFile is null or empty');
       return;
@@ -100,9 +106,11 @@ class ExerciseAudioService {
 
     print('[AudioService] Resolving audio file path...');
     final audioPath = await getExerciseAudioPath(audioFile);
-    
+
     if (audioPath == null) {
-      print('[AudioService] ✗ Cannot play audio: file not found for "$audioFile"');
+      print(
+        '[AudioService] ✗ Cannot play audio: file not found for "$audioFile"',
+      );
       print('[AudioService] Original audioFile from model was: "$audioFile"');
       return;
     }
@@ -116,7 +124,7 @@ class ExerciseAudioService {
       await _audioPlayer.stop();
       // Set volume to ensure audio plays
       await _audioPlayer.setVolume(1.0);
-      
+
       // Verify file exists and is readable before playing
       try {
         final bundleKey = _bundleLoadKey(audioPath);
@@ -130,7 +138,7 @@ class ExerciseAudioService {
         print('[AudioService] ✗ Cannot verify file before playing: $e');
         return;
       }
-      
+
       // Play the audio - use different source types for web vs mobile
       if (kIsWeb) {
         // On web, use UrlSource with the asset path
@@ -141,7 +149,9 @@ class ExerciseAudioService {
         print('[AudioService] Mobile: Using AssetSource("$audioPath")');
         await _audioPlayer.play(AssetSource(audioPath));
       }
-      print('[AudioService] ✓ Successfully started playing audio: "$audioPath"');
+      print(
+        '[AudioService] ✓ Successfully started playing audio: "$audioPath"',
+      );
     } catch (e) {
       print('[AudioService] ✗ Failed to play exercise audio at "$audioPath"');
       print('[AudioService] Error type: ${e.runtimeType}');
@@ -151,7 +161,9 @@ class ExerciseAudioService {
       if (kIsWeb) {
         print('[AudioService] Web troubleshooting:');
         print('[AudioService]   1. Check if file exists at: assets/$audioPath');
-        print('[AudioService]   2. Audio format must be web-compatible (MP3, OGG, WAV)');
+        print(
+          '[AudioService]   2. Audio format must be web-compatible (MP3, OGG, WAV)',
+        );
         print('[AudioService]   3. Try: flutter clean && flutter pub get');
       }
     }

@@ -14,6 +14,9 @@ class RunPlatform {
         defaultTargetPlatform == TargetPlatform.iOS;
   }
 
+  /// GPS is recorded on phones and, in the foreground only, in a browser.
+  static bool get hasGps => isMobile || kIsWeb;
+
   static Future<int?> monotonicMillis() async {
     if (!isMobile) return null;
     try {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solo_level_system/models/card_model.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/collectible_card_layout.dart';
 import 'package:solo_level_system/utils/card_repository.dart';
@@ -8,6 +9,9 @@ import 'package:solo_level_system/widgets/cards/collectible_card_meta.dart';
 
 /// Standard grid / overview tile. Category is an icon; card-type icons are
 /// omitted so the art can read as the card face.
+/// Share of the art area an exercise sprite fills on a grid tile.
+const double exerciseSpriteScale = 0.7;
+
 class CollectibleCardTile extends StatelessWidget {
   final CatalogCard card;
   final VoidCallback? onTap;
@@ -102,7 +106,7 @@ class CollectibleCardTile extends StatelessWidget {
 
     final Widget art;
     if (showPicture) {
-      art = CollectibleCardArt(
+      final picture = CollectibleCardArt(
         card: card,
         expand: true,
         fit: fit,
@@ -110,6 +114,17 @@ class CollectibleCardTile extends StatelessWidget {
         applyRotation: !CollectibleCardLayout.isFullBleedAsset(card.imageAsset),
         overrideLocalImagePath: overrideLocalImagePath,
       );
+      // Exercise sprites read too large edge to edge: draw them at 70%,
+      // centred in the space above the nameplate.
+      art = card.type == CardType.exercise && fit == BoxFit.contain
+          ? Center(
+              child: FractionallySizedBox(
+                widthFactor: exerciseSpriteScale,
+                heightFactor: exerciseSpriteScale,
+                child: picture,
+              ),
+            )
+          : picture;
     } else if (!revealed) {
       // Hidden (unrevealed) cards leave the face empty — no "?" art.
       art = const SizedBox.shrink();
@@ -136,7 +151,8 @@ class CollectibleCardTile extends StatelessWidget {
     }
 
     return Material(
-      color: scheme.surface,
+      // Not-yet-owned cards sit on a muted grey instead of bright white.
+      color: card.isAcquired ? scheme.surface : scheme.surfaceContainerHighest,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
         side: _outline(scheme),

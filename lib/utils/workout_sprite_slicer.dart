@@ -9,8 +9,10 @@ import 'package:flutter/foundation.dart';
 /// Icons are stored with slug names (e.g., back_squat.png, jumping_jacks.png)
 class WorkoutSpriteSlicer {
   static const int spriteSize = 128;
-  static const String spriteSheetPath = 'assets/images/icon/workout_icons_128px.png';
-  static const String slicedSpriteDir = 'assets/images/icon/workout_icons_sliced';
+  static const String spriteSheetPath =
+      'assets/images/icon/workout_icons_128px.png';
+  static const String slicedSpriteDir =
+      'assets/images/icon/workout_icons_sliced';
 
   // Cache for loaded sprites by slug name
   static final Map<String, ui.Image> _slugCache = {};

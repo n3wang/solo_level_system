@@ -71,7 +71,9 @@ class TestModeBootstrapService {
     }
   }
 
-  static Future<void> _ensurePurchasedRewards(Box<RewardModel> rewardsBox) async {
+  static Future<void> _ensurePurchasedRewards(
+    Box<RewardModel> rewardsBox,
+  ) async {
     final rewardTargets = rewardsBox.values
         .where(
           (reward) =>
@@ -88,7 +90,9 @@ class TestModeBootstrapService {
     }
   }
 
-  static Future<void> _ensurePomodoroHistory(Box<PomodoroModel> pomodorosBox) async {
+  static Future<void> _ensurePomodoroHistory(
+    Box<PomodoroModel> pomodorosBox,
+  ) async {
     // Drop legacy "Test Project N" seeds so charts show real sample projects.
     final legacy = pomodorosBox.values
         .where((p) => (p.project_id ?? '').startsWith('test_seed_'))
@@ -160,11 +164,11 @@ class TestModeBootstrapService {
     if (!Hive.isBoxOpen('workoutSetCategories')) {
       await Hive.openBox<WorkoutSetCategoryModel>('workoutSetCategories');
     }
-    final sets = Hive.box<WorkoutSetCategoryModel>('workoutSetCategories')
-        .values
-        .where((s) => s.isActive)
-        .toList()
-      ..sort((a, b) => a.position.compareTo(b.position));
+    final sets =
+        Hive.box<WorkoutSetCategoryModel>(
+            'workoutSetCategories',
+          ).values.where((s) => s.isActive).toList()
+          ..sort((a, b) => a.position.compareTo(b.position));
 
     if (sets.isEmpty) return;
 
@@ -265,4 +269,3 @@ class TestModeBootstrapService {
     }
   }
 }
-

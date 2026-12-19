@@ -1,11 +1,7 @@
 import 'dart:math' as math;
 
 class ChronoAtlasPin {
-  const ChronoAtlasPin({
-    required this.lat,
-    required this.lng,
-    this.radiusKm,
-  });
+  const ChronoAtlasPin({required this.lat, required this.lng, this.radiusKm});
 
   final double lat;
   final double lng;
@@ -29,10 +25,7 @@ class ChronoAtlasGeoResult {
 }
 
 class ChronoAtlasYearResult {
-  const ChronoAtlasYearResult({
-    required this.deltaYears,
-    required this.score,
-  });
+  const ChronoAtlasYearResult({required this.deltaYears, required this.score});
 
   final int deltaYears;
   final int score;
@@ -62,7 +55,8 @@ class ChronoAtlasScoring {
   }) {
     final dLat = _toRadians(lat2 - lat1);
     final dLng = _toRadians(lng2 - lng1);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+    final a =
+        math.sin(dLat / 2) * math.sin(dLat / 2) +
         math.cos(_toRadians(lat1)) *
             math.cos(_toRadians(lat2)) *
             math.sin(dLng / 2) *
@@ -158,8 +152,9 @@ class ChronoAtlasScoring {
       final lat = double.tryParse(parts[0].trim());
       final lng = double.tryParse(parts[1].trim());
       if (lat == null || lng == null) continue;
-      final radius =
-          parts.length >= 3 ? double.tryParse(parts[2].trim()) : null;
+      final radius = parts.length >= 3
+          ? double.tryParse(parts[2].trim())
+          : null;
       pins.add(ChronoAtlasPin(lat: lat, lng: lng, radiusKm: radius));
     }
     return pins;

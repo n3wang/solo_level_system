@@ -7,10 +7,8 @@ import 'package:solo_level_system/utils/case_math/case_math_scoring.dart';
 
 /// Generates any case from its table and question definitions.
 class CaseMathGenerator {
-  CaseMathGenerator({
-    required this.definition,
-    Random? random,
-  }) : _random = random ?? Random() {
+  CaseMathGenerator({required this.definition, Random? random})
+    : _random = random ?? Random() {
     _validateDefinition();
     reshuffleDisplayOrder();
   }
@@ -95,7 +93,9 @@ class CaseMathGenerator {
             id: metric.id,
             name: metric.name,
             values: {
-              'amount': [_makeUgly(_randomIn(metric.range), metric.decimalPlaces)],
+              'amount': [
+                _makeUgly(_randomIn(metric.range), metric.decimalPlaces),
+              ],
             },
           ),
         );
@@ -171,8 +171,9 @@ class CaseMathGenerator {
   }
 
   CaseMathQuestion _buildQuestion(CaseMathRoundTable table) {
-    final definition =
-        this.definition.questions[_random.nextInt(this.definition.questions.length)];
+    final definition = this
+        .definition
+        .questions[_random.nextInt(this.definition.questions.length)];
     final focusTableId =
         definition.focusTableId ?? table.views.first.definition.id;
     final focusView = table.view(focusTableId);
@@ -186,8 +187,7 @@ class CaseMathGenerator {
     }
 
     final yearCount = focusView.yearLabels.length;
-    final availableYears =
-        max(1, yearCount - definition.minimumPreviousYears);
+    final availableYears = max(1, yearCount - definition.minimumPreviousYears);
     final yearIndex =
         definition.minimumPreviousYears + _random.nextInt(availableYears);
 
@@ -216,7 +216,8 @@ class CaseMathGenerator {
       bindingEntities[entry.key] = resolved.entityId;
     }
 
-    final focusLabel = focusView.definition.kind == CaseMathTableKind.entityMetric
+    final focusLabel =
+        focusView.definition.kind == CaseMathTableKind.entityMetric
         ? '{product}'
         : '{company}';
     var prompt = definition.questionText
@@ -403,14 +404,16 @@ class CaseMathGenerator {
         }
         final table = definition.table(tableId);
         if (table.kind == CaseMathTableKind.fixedCosts) {
-          final ok = table.metrics.any((metric) => metric.id == binding.valueId) ||
+          final ok =
+              table.metrics.any((metric) => metric.id == binding.valueId) ||
               binding.entityRef == binding.valueId ||
               binding.valueId == 'amount';
           if (!ok && binding.entityRef == null) {
             // Allow valueId to be the cost line id via entityRef-less form:
             // valueId names the cost line when table is fixedCosts.
-            final lineOk =
-                table.metrics.any((metric) => metric.id == binding.valueId);
+            final lineOk = table.metrics.any(
+              (metric) => metric.id == binding.valueId,
+            );
             if (!lineOk) {
               throw ArgumentError(
                 'Question ${question.id} references ${binding.valueId}',
@@ -418,8 +421,9 @@ class CaseMathGenerator {
             }
           }
         } else {
-          final ok =
-              table.metrics.any((metric) => metric.id == binding.valueId);
+          final ok = table.metrics.any(
+            (metric) => metric.id == binding.valueId,
+          );
           if (!ok) {
             throw ArgumentError(
               'Question ${question.id} references ${binding.valueId}',

@@ -168,16 +168,16 @@ class TimesTablesProblems {
 
   /// Proper fractions in lowest terms with denominator 2–9.
   static List<TimesRational> get properFractions => [
-        for (var d = 2; d <= 9; d++)
-          for (var n = 1; n < d; n++)
-            if (n.gcd(d) == 1) TimesRational(n, d),
-      ];
+    for (var d = 2; d <= 9; d++)
+      for (var n = 1; n < d; n++)
+        if (n.gcd(d) == 1) TimesRational(n, d),
+  ];
 
   /// Proper fractions that may still need cancelling (e.g. 2/4).
   static List<TimesRational> get properFractionsMaybeUnreduced => [
-        for (var d = 2; d <= 9; d++)
-          for (var n = 1; n < d; n++) TimesRational(n, d),
-      ];
+    for (var d = 2; d <= 9; d++)
+      for (var n = 1; n < d; n++) TimesRational(n, d),
+  ];
 
   static TimesTableProblem next(
     Random random, {
@@ -306,22 +306,21 @@ class TimesTableProblem {
       kind == TimesTablesKind.multiplySimplify;
 
   String get operatorSymbol => switch (kind) {
-        TimesTablesKind.divide => '÷',
-        TimesTablesKind.multiplySimplify => '×',
-        TimesTablesKind.integers => '×',
-        TimesTablesKind.factorials => '÷',
-        TimesTablesKind.simplify => '',
-      };
+    TimesTablesKind.divide => '÷',
+    TimesTablesKind.multiplySimplify => '×',
+    TimesTablesKind.integers => '×',
+    TimesTablesKind.factorials => '÷',
+    TimesTablesKind.simplify => '',
+  };
 
   String get prompt => switch (kind) {
-        TimesTablesKind.integers => '$a × $b',
-        TimesTablesKind.simplify => left.displayRaw,
-        TimesTablesKind.divide =>
-          '${left.displayRaw} ÷ ${right.displayRaw}',
-        TimesTablesKind.multiplySimplify =>
-          '${left.displayRaw} × ${right.displayRaw}',
-        TimesTablesKind.factorials => '$factorialN! ÷ $factorialK!',
-      };
+    TimesTablesKind.integers => '$a × $b',
+    TimesTablesKind.simplify => left.displayRaw,
+    TimesTablesKind.divide => '${left.displayRaw} ÷ ${right.displayRaw}',
+    TimesTablesKind.multiplySimplify =>
+      '${left.displayRaw} × ${right.displayRaw}',
+    TimesTablesKind.factorials => '$factorialN! ÷ $factorialK!',
+  };
 
   /// Order-independent for multiply; order-sensitive for division.
   String get canonicalKey {

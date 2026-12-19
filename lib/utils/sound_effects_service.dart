@@ -2,9 +2,9 @@ import 'package:audioplayers/audioplayers.dart';
 
 enum SoundEvent {
   audioRecordSubmitted, // s01 - when audio record is submitted
-  breakTimeStarts,      // s01 - when break time starts
-  workTimeCompleted,    // s03 - when work time is completed
-  breakTimeEnds,        // s02 - when break time ends
+  breakTimeStarts, // s01 - when break time starts
+  workTimeCompleted, // s03 - when work time is completed
+  breakTimeEnds, // s02 - when break time ends
 }
 
 class SoundEffectsService {
@@ -18,9 +18,11 @@ class SoundEffectsService {
 
   // Sound file mappings
   static const Map<SoundEvent, String> _soundFiles = {
-    SoundEvent.audioRecordSubmitted: 'audio/sfx/s01-video-game-bonus-323603.mp3',
+    SoundEvent.audioRecordSubmitted:
+        'audio/sfx/s01-video-game-bonus-323603.mp3',
     SoundEvent.breakTimeStarts: 'audio/sfx/s01-video-game-bonus-323603.mp3',
-    SoundEvent.workTimeCompleted: 'audio/sfx/s03-positive-notification-new-level-152480.mp3',
+    SoundEvent.workTimeCompleted:
+        'audio/sfx/s03-positive-notification-new-level-152480.mp3',
     SoundEvent.breakTimeEnds: 'audio/sfx/s02-level-up-4-243762.mp3',
   };
 

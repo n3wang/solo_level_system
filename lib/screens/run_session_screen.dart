@@ -431,6 +431,8 @@ class _LivePane extends StatelessWidget {
     final steps = session.steps;
     final segments = _segments();
     final ghost = _ghost();
+    final fix = RunSessionKeeper.instance.lastFix;
+    final here = fix == null ? null : GeoPoint(fix.lat, fix.lng);
     final accent = Theme.of(context).primaryColor;
 
     return Column(
@@ -463,7 +465,7 @@ class _LivePane extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: segments.isEmpty && ghost.isEmpty
+              child: segments.isEmpty && ghost.isEmpty && here == null
                   ? Container(
                       color: AppColorPalette.white,
                       child: Column(
@@ -476,7 +478,7 @@ class _LivePane extends StatelessWidget {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            RunPlatform.isMobile
+                            RunPlatform.hasGps
                                 ? 'Acquiring GPS…'
                                 : 'GPS is only recorded on a phone.',
                             style: TextStyle(
@@ -490,6 +492,7 @@ class _LivePane extends StatelessWidget {
                       live: true,
                       segments: segments,
                       ghost: ghost,
+                      here: here,
                       parks: _parks(segments),
                     ),
             ),

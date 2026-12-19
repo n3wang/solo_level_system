@@ -229,10 +229,7 @@ const case1Definition = CaseMathCaseDefinition(
           'revenue',
           tableId: 'companies',
         ),
-        'stores': CaseMathVariableBinding.value(
-          'stores',
-          tableId: 'companies',
-        ),
+        'stores': CaseMathVariableBinding.value('stores', tableId: 'companies'),
         'oldRevenue': CaseMathVariableBinding.value(
           'revenue',
           tableId: 'companies',

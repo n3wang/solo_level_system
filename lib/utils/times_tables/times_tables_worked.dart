@@ -2,10 +2,7 @@ import 'package:solo_level_system/utils/times_tables/times_tables_problems.dart'
 import 'package:solo_level_system/utils/times_tables/times_tables_rational.dart';
 
 class TimesCancelledValue {
-  const TimesCancelledValue({
-    required this.original,
-    required this.remaining,
-  });
+  const TimesCancelledValue({required this.original, required this.remaining});
 
   final int original;
   final int remaining;
@@ -174,9 +171,6 @@ class TimesWorkedSolution {
         factorialInverted: true,
       );
     }
-    return TimesWorkedSolution(
-      equation: '$n! ÷ $k!',
-      result: problem.answer,
-    );
+    return TimesWorkedSolution(equation: '$n! ÷ $k!', result: problem.answer);
   }
 }

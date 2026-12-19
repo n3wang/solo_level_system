@@ -70,7 +70,8 @@ Future<String?> capturePhoto(BuildContext context) async {
         await showMediaErrorDialog(
           context,
           title: 'Photo not saved',
-          message: 'The photo couldn\'t be saved to the journal. Please try again.',
+          message:
+              'The photo couldn\'t be saved to the journal. Please try again.',
         );
       }
       return null;

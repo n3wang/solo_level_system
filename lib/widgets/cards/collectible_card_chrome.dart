@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/collectible_card_layout.dart';
 import 'package:solo_level_system/utils/card_repository.dart';
@@ -63,6 +67,12 @@ class CollectibleCardNameplate extends StatelessWidget {
   /// share of a ~80px card, so scaled text would not fit.
   final bool scaleText;
 
+  /// Draw the divider as a moving wave (e.g. while the card's music plays).
+  final bool waving;
+
+  /// Faded palette for a card not yet owned. Defaults to the card's state.
+  final bool? locked;
+
   const CollectibleCardNameplate({
     super.key,
     required this.card,
@@ -73,19 +83,35 @@ class CollectibleCardNameplate extends StatelessWidget {
     this.titleMaxLines = 2,
     this.footer = const [],
     this.scaleText = false,
+    this.waving = false,
+    this.locked,
   });
 
   static const Color background = Color(0xFF121212);
 
+  /// Plate for cards not yet acquired: a soft slate instead of black, so
+  /// locked cards read as faded next to owned ones.
+  static const Color lockedBackground = Color(0xFF4A4A50);
+
   @override
   Widget build(BuildContext context) {
     final hearts = collectibleMasteryHearts(card);
-    return DecoratedBox(
+    final locked = this.locked ?? !card.isAcquired;
+    final plateColor = locked ? lockedBackground : background;
+    final typeAccent = collectibleTypeAccent(card);
+    final accent = locked
+        ? Color.lerp(typeAccent, lockedBackground, 0.55)!
+        : typeAccent;
+    final titleColor = locked
+        ? Colors.white.withValues(alpha: 0.72)
+        : Colors.white;
+    final plate = DecoratedBox(
       decoration: BoxDecoration(
-        color: background,
+        color: plateColor,
+        // While waving the border keeps its space but the wave paints the line.
         border: Border(
           top: BorderSide(
-            color: collectibleTypeAccent(card),
+            color: waving ? plateColor : accent,
             width: accentWidth,
           ),
         ),
@@ -105,12 +131,14 @@ class CollectibleCardNameplate extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // Half a letter of air between the divider and the title.
+                  SizedBox(height: titleSize * 0.5),
                   Text(
                     card.title,
                     maxLines: titleMaxLines,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white,
+                      color: titleColor,
                       fontWeight: FontWeight.w700,
                       fontSize: titleSize,
                       height: 1.1,
@@ -128,7 +156,225 @@ class CollectibleCardNameplate extends StatelessWidget {
         ),
       ),
     );
+    if (!waving) return plate;
+    // The wave's troughs sit where the straight line was and its crests rise
+    // into the picture; the black plate fills everything under the wave.
+    final amplitude = accentWidth * 1.6;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(child: plate),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: -(amplitude * 2 + accentWidth),
+          height: amplitude * 2 + accentWidth * 2,
+          child: IgnorePointer(
+            child: CollectibleWaveLine(
+              color: accent,
+              fillBelow: plateColor,
+              strokeWidth: accentWidth,
+              amplitude: amplitude,
+            ),
+          ),
+        ),
+      ],
+    );
   }
+}
+
+/// A line along the bottom of its box that ripples upward like a sound wave,
+/// with [fillBelow] painted under it. Its troughs touch the bottom
+/// [strokeWidth] band, so at zero amplitude it is a straight line there.
+/// Fades its amplitude in when it appears; holds still when the system asks
+/// for reduced motion.
+class CollectibleWaveLine extends StatefulWidget {
+  final Color color;
+  final Color? fillBelow;
+  final double strokeWidth;
+  final double amplitude;
+
+  const CollectibleWaveLine({
+    super.key,
+    required this.color,
+    this.fillBelow,
+    required this.strokeWidth,
+    required this.amplitude,
+  });
+
+  @override
+  State<CollectibleWaveLine> createState() => _CollectibleWaveLineState();
+}
+
+class _CollectibleWaveLineState extends State<CollectibleWaveLine>
+    with TickerProviderStateMixin {
+  /// Seconds since the wave appeared. A plain clock rather than a repeating
+  /// controller, so the shape never comes back round to the same frame.
+  final ValueNotifier<double> _time = ValueNotifier(0);
+  late final Ticker _ticker = createTicker(
+    (elapsed) => _time.value = elapsed.inMicroseconds / 1e6,
+  );
+  late final AnimationController _grow = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 400),
+  )..forward();
+  late final _WaveBeats _beats = _WaveBeats(math.Random());
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (still) {
+      if (_ticker.isActive) _ticker.stop();
+    } else if (!_ticker.isActive) {
+      _ticker.start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _time.dispose();
+    _grow.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _WavePainter(
+          time: _time,
+          grow: CurvedAnimation(parent: _grow, curve: Curves.easeOut),
+          beats: _beats,
+          color: widget.color,
+          fillBelow: widget.fillBelow,
+          strokeWidth: widget.strokeWidth,
+          amplitude: widget.amplitude,
+        ),
+        size: Size.infinite,
+      ),
+    );
+  }
+}
+
+/// Random "beats": a kick every 0.35–1.1 s with a random strength and a
+/// random spot along the line, decaying quickly. Gives the wave the uneven
+/// pulse of music without listening to it.
+class _WaveBeats {
+  final math.Random _rng;
+  final List<({double at, double strength, double x})> _hits = [];
+  double _next = 0.2;
+
+  _WaveBeats(this._rng);
+
+  /// Bump at horizontal fraction [fx] (0..1) at time [t], in 0..1.
+  double at(double t, double fx) {
+    while (t >= _next) {
+      _hits.add((
+        at: _next,
+        strength: 0.35 + _rng.nextDouble() * 0.65,
+        x: _rng.nextDouble(),
+      ));
+      _next += 0.35 + _rng.nextDouble() * 0.75;
+    }
+    _hits.removeWhere((h) => t - h.at > 1.2);
+    var sum = 0.0;
+    for (final h in _hits) {
+      final age = t - h.at;
+      if (age < 0) continue;
+      // Quick attack, exponential decay, strongest near its spot but felt
+      // along the whole line.
+      final attack = math.min(1.0, age / 0.06);
+      final decay = math.exp(-age * 4.5);
+      final dx = (fx - h.x).abs();
+      final spread = 0.45 + 0.55 * math.exp(-dx * dx * 8);
+      sum += h.strength * attack * decay * spread;
+    }
+    return sum.clamp(0.0, 1.0);
+  }
+}
+
+class _WavePainter extends CustomPainter {
+  final ValueListenable<double> time;
+  final Animation<double> grow;
+  final _WaveBeats beats;
+  final Color color;
+  final Color? fillBelow;
+  final double strokeWidth;
+  final double amplitude;
+
+  _WavePainter({
+    required this.time,
+    required this.grow,
+    required this.beats,
+    required this.color,
+    required this.fillBelow,
+    required this.strokeWidth,
+    required this.amplitude,
+  }) : super(repaint: Listenable.merge([time, grow]));
+
+  static const _tau = 2 * math.pi;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = time.value;
+    final g = grow.value;
+    if (size.width <= 0) return;
+    // Slow drifting loudness: sines at unrelated rates never line up again.
+    final drift =
+        0.55 + 0.25 * math.sin(t * 0.73) + 0.2 * math.sin(t * 1.91 + 1.3);
+    final path = Path();
+    final step = 2.0;
+    for (double x = 0; ; x += step) {
+      final px = math.min(x, size.width);
+      final fx = px / size.width;
+      // Three travelling sines with irrational wavelength and speed ratios.
+      final shape =
+          0.5 * math.sin(px / 52 * _tau - t * 3.1) +
+          0.3 * math.sin(px / 31.4 * _tau + t * 4.7) +
+          0.2 * math.sin(px / 17.9 * _tau - t * 7.3);
+      // A loudness bump that wanders along the line.
+      final sway = 0.65 + 0.35 * math.sin(fx * 5.3 - t * 1.37);
+      final energy = (drift * sway * 0.6 + beats.at(t, fx) * 0.75).clamp(
+        0.08,
+        1.0,
+      );
+      final a = amplitude * energy * g;
+      // Troughs (shape = 1) stay on the bottom band's centre; crests rise.
+      final y = size.height - strokeWidth / 2 - a + a * shape;
+      if (x == 0) {
+        path.moveTo(px, y);
+      } else {
+        path.lineTo(px, y);
+      }
+      if (px >= size.width) break;
+    }
+    final fill = fillBelow;
+    if (fill != null) {
+      final under = Path.from(path)
+        ..lineTo(size.width, size.height)
+        ..lineTo(0, size.height)
+        ..close();
+      canvas.drawPath(under, Paint()..color = fill);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter old) =>
+      old.color != color ||
+      old.fillBelow != fillBelow ||
+      old.strokeWidth != strokeWidth ||
+      old.amplitude != amplitude;
 }
 
 /// Row of [count] filled hearts (card mastery).

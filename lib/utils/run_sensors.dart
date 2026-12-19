@@ -20,7 +20,7 @@ class RunSensors {
     required void Function(TrackPoint point) onPoint,
     required void Function(int cumulative) onSteps,
   }) async {
-    if (!RunPlatform.isMobile || isRunning) return;
+    if (!RunPlatform.hasGps || isRunning) return;
     await _startSteps(onSteps);
     await _startGps(onPoint);
   }
@@ -33,7 +33,7 @@ class RunSensors {
   }
 
   Future<void> _startSteps(void Function(int cumulative) onSteps) async {
-    if (defaultTargetPlatform != TargetPlatform.android) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       final status = await Permission.activityRecognition.request();
       if (!status.isGranted) return;
@@ -47,6 +47,13 @@ class RunSensors {
   /// Platform settings that keep GPS running with the screen off: an
   /// Android foreground service with a notification, iOS background updates.
   static LocationSettings _settings() {
+    // Browsers only track while the tab is open; plain settings.
+    if (kIsWeb) {
+      return const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 5,
+      );
+    }
     if (defaultTargetPlatform == TargetPlatform.android) {
       return AndroidSettings(
         accuracy: LocationAccuracy.high,
@@ -80,7 +87,7 @@ class RunSensors {
     try {
       final enabled = await Geolocator.isLocationServiceEnabled();
       if (!enabled) return;
-      if (defaultTargetPlatform == TargetPlatform.android) {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
         // Android 13+: the foreground-service notification needs this.
         await Permission.notification.request();
       }

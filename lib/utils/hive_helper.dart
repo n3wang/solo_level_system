@@ -20,13 +20,17 @@ class HiveHelper {
       return box;
     } catch (e) {
       if (verbose) {
-        print('\u26a0\ufe0f Error opening $boxName box, clearing and recreating: $e');
+        print(
+          '\u26a0\ufe0f Error opening $boxName box, clearing and recreating: $e',
+        );
       }
       try {
         await Hive.deleteBoxFromDisk(boxName);
       } catch (deleteError) {
         if (verbose) {
-          print('Note: Could not delete $boxName box (may not exist): $deleteError');
+          print(
+            'Note: Could not delete $boxName box (may not exist): $deleteError',
+          );
         }
       }
       final box = await Hive.openBox<T>(boxName);

@@ -10,20 +10,14 @@ import 'package:solo_level_system/utils/character_stats_service.dart';
 import 'package:solo_level_system/widgets/cards/collectible_card.dart';
 
 class RogueChallengeOption {
-  const RogueChallengeOption({
-    required this.card,
-    required this.challenge,
-  });
+  const RogueChallengeOption({required this.card, required this.challenge});
 
   final CardModel card;
   final String challenge;
 }
 
 class RogueChallengePick {
-  const RogueChallengePick({
-    required this.card,
-    required this.challenge,
-  });
+  const RogueChallengePick({required this.card, required this.challenge});
 
   final CardModel card;
   final String challenge;
@@ -65,12 +59,13 @@ List<RogueChallengeOption> buildRogueOptions({
 }) {
   final rng = random ?? Random();
   final cardPool = List<CardModel>.from(cards)..shuffle(rng);
-  final challengePool = challenges
-      .map((e) => e.trim())
-      .where((e) => e.isNotEmpty)
-      .toSet()
-      .toList()
-    ..shuffle(rng);
+  final challengePool =
+      challenges
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toSet()
+          .toList()
+        ..shuffle(rng);
 
   if (cardPool.length < 2 || challengePool.length < 2) return const [];
 
@@ -112,8 +107,7 @@ class _RogueChallengeOverlay extends StatelessWidget {
                   (challengeStyle?.fontSize ?? 16) *
                   (challengeStyle?.height ?? 1.25);
               // Always reserve exactly 2 text rows (+ padding + gap under card).
-              final challengeBoxHeight =
-                  lineHeight * 2 + AppUiSizes.sm * 2;
+              final challengeBoxHeight = lineHeight * 2 + AppUiSizes.sm * 2;
               final labelBlock = challengeBoxHeight + AppUiSizes.md;
               final maxCardWidth = (constraints.maxWidth - gap) / 2;
               final maxCardHeight =
@@ -232,10 +226,9 @@ class _StatEffectBadge extends StatelessWidget {
   final CharacterStat stat;
   final double delta;
 
-  String get _formattedDelta =>
-      delta == delta.roundToDouble()
-          ? delta.toInt().toString()
-          : delta.toStringAsFixed(1);
+  String get _formattedDelta => delta == delta.roundToDouble()
+      ? delta.toInt().toString()
+      : delta.toStringAsFixed(1);
 
   @override
   Widget build(BuildContext context) {

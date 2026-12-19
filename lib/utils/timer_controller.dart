@@ -114,7 +114,8 @@ class TimerController {
 
       // Keep the system awake for the duration of the session, unless the
       // user opted out in Settings (defaults to on).
-      if (!kIsWeb && PomodoroSessionService.liveUserSettings().keepAwakeDuringSession) {
+      if (!kIsWeb &&
+          PomodoroSessionService.liveUserSettings().keepAwakeDuringSession) {
         await WakelockPlus.enable();
       }
 

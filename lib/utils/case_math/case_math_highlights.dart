@@ -25,7 +25,8 @@ class CaseMathHighlightBuilder {
       final valueId = binding.valueId;
       if (valueId == null) continue;
 
-      final tableId = binding.tableId ??
+      final tableId =
+          binding.tableId ??
           question.focusTableId ??
           table.views.first.definition.id;
       final view = table.view(tableId);

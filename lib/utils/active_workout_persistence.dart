@@ -166,7 +166,8 @@ class ActiveWorkoutPersistence {
       session: session,
       exercises: exercises,
       setCategoryId: setCategoryId,
-      currentExerciseIndex: (snap['currentExerciseIndex'] as num?)?.toInt() ?? 0,
+      currentExerciseIndex:
+          (snap['currentExerciseIndex'] as num?)?.toInt() ?? 0,
       sequentialMode: snap['sequentialMode'] as bool? ?? true,
       elapsedSeconds: (snap['elapsedSeconds'] as num?)?.toInt() ?? 0,
       isPaused: snap['isPaused'] as bool? ?? session.isPaused,

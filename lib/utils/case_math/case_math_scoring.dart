@@ -38,8 +38,9 @@ class CaseMathScoring {
     final exact = answer.exact;
     final usages = math.max(1, answer.variableUsageCount);
     final absoluteError = (guess - exact).abs();
-    final relativeError =
-        exact.abs() < 1e-9 ? absoluteError : absoluteError / exact.abs();
+    final relativeError = exact.abs() < 1e-9
+        ? absoluteError
+        : absoluteError / exact.abs();
 
     final acceptTol = acceptTolerancePerUsage * usages;
     final preciseTol = preciseTolerancePerUsage * usages;
@@ -54,9 +55,7 @@ class CaseMathScoring {
     final rawPoints = !withinAccept
         ? 0
         : (withinPrecise ? precisePoints : acceptPoints);
-    final penalty = applyCalculatorPenalty(
-      digitEntries: calculatorDigitsUsed,
-    );
+    final penalty = applyCalculatorPenalty(digitEntries: calculatorDigitsUsed);
     final points = math.max(0, rawPoints - penalty);
 
     return CaseMathScoreResult(
@@ -83,10 +82,7 @@ class CaseMathScoring {
   /// Both values are rounded to 2 decimals first, then accepted if either:
   /// - absolute error ≤ [recallAbsoluteTolerance] (±0.05), or
   /// - relative error ≤ [recallRelativeTolerance] (±3%).
-  static bool isRecallCorrect({
-    required double guess,
-    required double exact,
-  }) {
+  static bool isRecallCorrect({required double guess, required double exact}) {
     final roundedGuess = roundToRecallPrecision(guess);
     final roundedExact = roundToRecallPrecision(exact);
     final absoluteError = (roundedGuess - roundedExact).abs();
@@ -140,8 +136,9 @@ class CaseMathScoring {
     final names = variableNames.toList()
       ..sort((a, b) => b.length.compareTo(a.length));
     for (final name in names) {
-      count +=
-          RegExp('\\b${RegExp.escape(name)}\\b').allMatches(expression).length;
+      count += RegExp(
+        '\\b${RegExp.escape(name)}\\b',
+      ).allMatches(expression).length;
     }
     return math.max(1, count);
   }
@@ -199,8 +196,9 @@ class CaseMathScoring {
         !RegExp(r'^\.\d*$').hasMatch(fraction)) {
       return raw;
     }
-    final formattedInt =
-        intDigits.isEmpty ? '' : _withCommasFromDigits(intDigits);
+    final formattedInt = intDigits.isEmpty
+        ? ''
+        : _withCommasFromDigits(intDigits);
     return '${negative ? '-' : ''}$formattedInt${fraction ?? ''}';
   }
 

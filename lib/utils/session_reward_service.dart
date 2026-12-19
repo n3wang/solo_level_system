@@ -91,16 +91,16 @@ class SessionRewardService {
     );
 
     // Focus: override or default 1. Workout keeps minutes-based count.
-    final cardCount = cardCountOverride ??
+    final cardCount =
+        cardCountOverride ??
         (kind == SessionKind.focus
             ? 1
             : (safeMinutes ~/ minutesPerCard).clamp(1, 1 << 20));
     // Defense in depth: never grant reward cards from session loot.
-    final drops =
-        CardDropService.draw(
-          cardCount,
-          allowedStats: allowedStatsForSession(kind),
-        ).where(CardDropService.isDroppable).toList();
+    final drops = CardDropService.draw(
+      cardCount,
+      allowedStats: allowedStatsForSession(kind),
+    ).where(CardDropService.isDroppable).toList();
     for (final card in drops) {
       try {
         card.recordAcquisition();

@@ -14,7 +14,9 @@ class PomodoroSizing {
     final availableHeight = screenHeight - (PomodoroConstants.timerPadding * 2);
 
     // Use the smaller dimension to maintain square aspect ratio
-    final maxSize = availableWidth < availableHeight ? availableWidth : availableHeight;
+    final maxSize = availableWidth < availableHeight
+        ? availableWidth
+        : availableHeight;
 
     // Ensure it's not smaller than minimum or larger than maximum
     return maxSize.clamp(

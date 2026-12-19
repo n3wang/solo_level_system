@@ -40,8 +40,7 @@ class CardAcquisitionService {
     if (card.cardType == CardType.room) {
       final bundled = await grantRoomMusicBundle(card);
       if (bundled > 0) {
-        bonusMsg =
-            ' (+$bundled track${bundled == 1 ? '' : 's'} + visuals)';
+        bonusMsg = ' (+$bundled track${bundled == 1 ? '' : 's'} + visuals)';
       } else {
         bonusMsg = ' (+ visuals)';
       }

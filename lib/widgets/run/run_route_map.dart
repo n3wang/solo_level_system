@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:solo_level_system/utils/maps/maps_loader.dart';
 import 'package:solo_level_system/utils/park_matcher.dart';
 import 'package:solo_level_system/utils/route_geometry.dart';
 import 'package:solo_level_system/utils/run_platform.dart';
@@ -32,6 +34,9 @@ class RunRouteMap extends StatefulWidget {
   /// A saved route to follow, drawn dashed under the live line.
   final List<List<GeoPoint>> ghost;
   final List<ParkOverlay> parks;
+
+  /// Where the runner is now (live mode), even before the route has points.
+  final GeoPoint? here;
   final bool live;
   final bool interactive;
   final bool liteMode;
@@ -42,6 +47,7 @@ class RunRouteMap extends StatefulWidget {
     required this.segments,
     this.ghost = const [],
     this.parks = const [],
+    this.here,
     this.live = false,
     this.interactive = true,
     this.liteMode = false,
@@ -62,6 +68,12 @@ class _RunRouteMapState extends State<RunRouteMap> {
   Timer? _pending;
   bool _follow = true;
   bool _snapshotTaken = false;
+
+  /// Live camera has been zoomed in on the runner at least once.
+  bool _centered = false;
+
+  /// Point the live camera follows: the newest fix, else the route's end.
+  GeoPoint? get _liveTarget => widget.here ?? _lastPoint(_shown);
 
   @override
   void initState() {
@@ -93,11 +105,16 @@ class _RunRouteMapState extends State<RunRouteMap> {
   void _applyLive() {
     _lastApplied = DateTime.now();
     setState(() => _shown = widget.segments);
-    final last = _lastPoint(_shown);
-    if (_follow && last != null) {
-      _controller?.animateCamera(
-        CameraUpdate.newLatLng(LatLng(last.lat, last.lng)),
+    final target = _liveTarget;
+    final controller = _controller;
+    if (_follow && target != null && controller != null) {
+      final at = LatLng(target.lat, target.lng);
+      controller.animateCamera(
+        _centered
+            ? CameraUpdate.newLatLng(at)
+            : CameraUpdate.newLatLngZoom(at, 16.5),
       );
+      _centered = true;
     }
   }
 
@@ -122,7 +139,7 @@ class _RunRouteMapState extends State<RunRouteMap> {
   Future<void> _fit() async {
     final controller = _controller;
     if (controller == null) return;
-    final points = widget.live ? [?_lastPoint(_shown)] : _allPoints;
+    final points = widget.live ? [?_liveTarget] : _allPoints;
     if (points.isEmpty) return;
     final b = GeoBounds.of(points)!;
     final CameraUpdate update;
@@ -140,6 +157,7 @@ class _RunRouteMapState extends State<RunRouteMap> {
         40,
       );
     }
+    if (widget.live) _centered = true;
     try {
       await controller.moveCamera(update);
     } catch (_) {
@@ -198,8 +216,21 @@ class _RunRouteMapState extends State<RunRouteMap> {
 
   Set<Marker> _markers() {
     final all = _shown.expand((s) => s).toList();
-    if (all.isEmpty) return const {};
+    final here = widget.here;
+    // Browsers have no native blue location dot; draw one.
+    final hereMarker = widget.live && kIsWeb && here != null
+        ? Marker(
+            markerId: const MarkerId('here'),
+            position: LatLng(here.lat, here.lng),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              BitmapDescriptor.hueAzure,
+            ),
+            zIndexInt: 3,
+          )
+        : null;
+    if (all.isEmpty) return {?hereMarker};
     return {
+      ?hereMarker,
       Marker(
         markerId: const MarkerId('start'),
         position: LatLng(all.first.lat, all.first.lng),
@@ -255,15 +286,35 @@ class _RunRouteMapState extends State<RunRouteMap> {
     return out;
   }
 
+  Widget _fallback() => ColoredBox(
+    color: const Color(0xFFE8F0E3),
+    child: RouteThumbnail(segments: _shown, color: kRunRouteColor),
+  );
+
   @override
   Widget build(BuildContext context) {
-    if (!RunPlatform.isMobile) {
-      return ColoredBox(
-        color: const Color(0xFFE8F0E3),
-        child: RouteThumbnail(segments: _shown, color: kRunRouteColor),
-      );
-    }
-    final first = _shown.isNotEmpty && _shown.first.isNotEmpty
+    if (RunPlatform.isMobile) return _buildMap();
+    if (!kIsWeb || !googleMapsSupported) return _fallback();
+    // Web: the Maps JS script loads once, on first use.
+    return FutureBuilder<bool>(
+      future: ensureGoogleMapsLoaded(),
+      builder: (context, snap) {
+        if (snap.data == true) return _buildMap();
+        if (snap.connectionState != ConnectionState.done) {
+          return const ColoredBox(
+            color: Color(0xFFE8F0E3),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return _fallback();
+      },
+    );
+  }
+
+  Widget _buildMap() {
+    final first = widget.live && widget.here != null
+        ? widget.here
+        : _shown.isNotEmpty && _shown.first.isNotEmpty
         ? _shown.first.first
         : (widget.ghost.isNotEmpty && widget.ghost.first.isNotEmpty
               ? widget.ghost.first.first
@@ -273,17 +324,17 @@ class _RunRouteMapState extends State<RunRouteMap> {
         target: first == null
             ? const LatLng(0, 0)
             : LatLng(first.lat, first.lng),
-        zoom: first == null ? 1 : 15,
+        zoom: first == null ? 1 : (widget.live ? 16.5 : 15),
       ),
       polylines: _polylines(),
       markers: _markers(),
       polygons: _polygons(),
-      myLocationEnabled: widget.live,
+      myLocationEnabled: widget.live && !kIsWeb,
       myLocationButtonEnabled: false,
       zoomControlsEnabled: false,
       mapToolbarEnabled: false,
       compassEnabled: widget.interactive,
-      liteModeEnabled: widget.liteMode,
+      liteModeEnabled: widget.liteMode && !kIsWeb,
       scrollGesturesEnabled: widget.interactive,
       zoomGesturesEnabled: widget.interactive,
       rotateGesturesEnabled: widget.interactive,

@@ -39,9 +39,7 @@ class MotivationSeedService {
       final type = _typeFromCategory(category);
       final id = 'motivation_catalog_$number';
       final quotes = quoteMap[name] ?? _findQuotesByContains(quoteMap, name);
-      final phyText = type == 'phy' && quotes.isNotEmpty
-          ? quotes.first
-          : null;
+      final phyText = type == 'phy' && quotes.isNotEmpty ? quotes.first : null;
       final geoMeta = _geoMetadata(columns);
       CardModel? existing;
       for (final item in box.values) {
@@ -386,8 +384,8 @@ class MotivationSeedService {
     // Optional trailing year_label (9th catalog column).
     final hasYearLabel = parts.length >= 9;
     final yearLabel = hasYearLabel ? parts.last.trim() : '';
-    final placeLabel =
-        (hasYearLabel ? parts[parts.length - 2] : parts.last).trim();
+    final placeLabel = (hasYearLabel ? parts[parts.length - 2] : parts.last)
+        .trim();
     final pins =
         (hasYearLabel ? parts[parts.length - 3] : parts[parts.length - 2])
             .trim();
@@ -402,8 +400,10 @@ class MotivationSeedService {
             .trim()
             .toLowerCase();
     final geoTail = hasYearLabel ? 6 : 5;
-    final description =
-        parts.sublist(2, parts.length - geoTail).join(',').trim();
+    final description = parts
+        .sublist(2, parts.length - geoTail)
+        .join(',')
+        .trim();
 
     return _CatalogRow(
       name: parts[0].trim(),
@@ -450,7 +450,6 @@ class MotivationSeedService {
         'yearLabel': row.yearLabel,
     };
   }
-
 
   static String _typeFromCategory(String category) {
     if (category == 'philosopher') return 'phy';

@@ -106,7 +106,8 @@ class _CountryPoly {
       final yi = ring[i][1];
       final xj = ring[j][0];
       final yj = ring[j][1];
-      final intersect = ((yi > lat) != (yj > lat)) &&
+      final intersect =
+          ((yi > lat) != (yj > lat)) &&
           (lng <
               (xj - xi) * (lat - yi) / ((yj - yi) == 0 ? 1e-12 : (yj - yi)) +
                   xi);

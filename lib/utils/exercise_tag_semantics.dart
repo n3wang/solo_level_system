@@ -45,12 +45,12 @@ class ExerciseTagSemantics {
 
   /// Built-in special tags used for autocomplete suggestions.
   static Set<String> get catalogTags => {
-        ...muscleGroups,
-        ...equipment,
-        ...categories,
-        ...difficulties,
-        'gym',
-      };
+    ...muscleGroups,
+    ...equipment,
+    ...categories,
+    ...difficulties,
+    'gym',
+  };
 
   static String? _firstMatch(List<String> tags, Set<String> known) {
     for (final tag in tags) {
@@ -63,8 +63,7 @@ class ExerciseTagSemantics {
   static String muscleGroupFromTags(
     List<String> tags, {
     String fallback = 'other',
-  }) =>
-      _firstMatch(tags, muscleGroups) ?? fallback;
+  }) => _firstMatch(tags, muscleGroups) ?? fallback;
 
   static String equipmentFromTags(
     List<String> tags, {
@@ -79,14 +78,12 @@ class ExerciseTagSemantics {
   static String categoryFromTags(
     List<String> tags, {
     String fallback = 'other',
-  }) =>
-      _firstMatch(tags, categories) ?? fallback;
+  }) => _firstMatch(tags, categories) ?? fallback;
 
   static String difficultyFromTags(
     List<String> tags, {
     String fallback = 'intermediate',
-  }) =>
-      _firstMatch(tags, difficulties) ?? fallback;
+  }) => _firstMatch(tags, difficulties) ?? fallback;
 
   /// Whether [tag] is one of the interpreted special tags.
   static bool isSpecialTag(String tag) {
@@ -138,7 +135,8 @@ class ExerciseTagSemantics {
     String muscleGroup,
     String equipment,
     String difficulty,
-  }) resolve(List<String> rawTags) {
+  })
+  resolve(List<String> rawTags) {
     final tags = <String>[];
     final seen = <String>{};
     for (final tag in rawTags) {

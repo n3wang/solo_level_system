@@ -45,17 +45,15 @@ class LongBreakQueueService {
 
   static Future<List<LongBreakQueueItemModel>> activeItems() async {
     final box = await openBox();
-    final list =
-        box.values.where((e) => !e.isArchived).toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final list = box.values.where((e) => !e.isArchived).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return list;
   }
 
   static Future<List<LongBreakQueueItemModel>> archivedItems() async {
     final box = await openBox();
-    final list =
-        box.values.where((e) => e.isArchived).toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final list = box.values.where((e) => e.isArchived).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return list;
   }
 
@@ -70,5 +68,4 @@ class LongBreakQueueService {
   }
 
   static String newId() => _uuid.v4();
-
 }

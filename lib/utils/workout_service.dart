@@ -330,14 +330,18 @@ class ExerciseSessionStats {
   String get averageWeightLabel {
     if (averageWeight == null) return '—';
     final v = averageWeight!;
-    final rounded = v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+    final rounded = v == v.roundToDouble()
+        ? v.toInt().toString()
+        : v.toStringAsFixed(1);
     return '$rounded $unit';
   }
 
   String get maxWeightLabel {
     if (maxWeight == null) return '—';
     final v = maxWeight!;
-    final rounded = v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+    final rounded = v == v.roundToDouble()
+        ? v.toInt().toString()
+        : v.toStringAsFixed(1);
     return '$rounded $unit';
   }
 }

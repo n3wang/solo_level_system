@@ -7,7 +7,8 @@ import 'package:permission_handler/permission_handler.dart';
 enum MediaPermission { microphone, camera }
 
 extension on MediaPermission {
-  String get label => this == MediaPermission.microphone ? 'Microphone' : 'Camera';
+  String get label =>
+      this == MediaPermission.microphone ? 'Microphone' : 'Camera';
   String get purpose => this == MediaPermission.microphone
       ? 'record voice notes in your journal'
       : 'take photos for your journal';
@@ -62,11 +63,11 @@ Future<void> showMediaBlockedDialog(
   final desktop = !kIsWeb && !(Platform.isAndroid || Platform.isIOS);
   final body = desktop
       ? '${kind.label} access is off for this app. Turn it on in your '
-          'system privacy settings to ${kind.purpose}.'
+            'system privacy settings to ${kind.purpose}.'
       : canOpenSettings
-          ? '${kind.label} access is turned off. Enable it in Settings to '
-              '${kind.purpose}.'
-          : '${kind.label} access is needed to ${kind.purpose}.';
+      ? '${kind.label} access is turned off. Enable it in Settings to '
+            '${kind.purpose}.'
+      : '${kind.label} access is needed to ${kind.purpose}.';
 
   await showDialog<void>(
     context: context,

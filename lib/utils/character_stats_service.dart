@@ -67,8 +67,7 @@ class CharacterCombatStats {
   });
 
   factory CharacterCombatStats.from(Map<CharacterStat, double> totals) {
-    final intelligenceWhole = (totals[CharacterStat.intelligence] ?? 0)
-        .floor();
+    final intelligenceWhole = (totals[CharacterStat.intelligence] ?? 0).floor();
     return CharacterCombatStats(
       attackDamage: totals[CharacterStat.strength] ?? 0,
       attackSpeed: totals[CharacterStat.dexterity] ?? 0,

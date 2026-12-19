@@ -19,8 +19,7 @@ class ProgramsService {
         await Hive.openBox(_appFlagsBoxName);
       }
       final flagsBox = Hive.box(_appFlagsBoxName);
-      return flagsBox.get(_programsInitializedKey, defaultValue: false)
-          as bool;
+      return flagsBox.get(_programsInitializedKey, defaultValue: false) as bool;
     } catch (e) {
       print('Error checking programs status: $e');
       return false;
@@ -566,19 +565,12 @@ class ProgramsService {
             exerciseMap[exerciseName.toLowerCase()] ??
             exerciseMap[exerciseName] ??
             exerciseMap[exerciseName.toLowerCase().replaceAll(' ', '-')] ??
-            exerciseMap[exerciseName
-                .toLowerCase()
-                .replaceAll('+', ' ')
-                .trim()];
+            exerciseMap[exerciseName.toLowerCase().replaceAll('+', ' ').trim()];
       }
 
       if (exercise != null) {
         workoutOrder.add(
-          TimedWorkoutItem(
-            workoutId: exercise.id,
-            time: time,
-            useTimed: true,
-          ),
+          TimedWorkoutItem(workoutId: exercise.id, time: time, useTimed: true),
         );
       }
     }
@@ -715,10 +707,7 @@ class ProgramsService {
     return breakExercise;
   }
 
-  static int _ensureAerobicsExercises(
-    Box<ExerciseModel> box,
-    DateTime now,
-  ) {
+  static int _ensureAerobicsExercises(Box<ExerciseModel> box, DateTime now) {
     final defs = <Map<String, dynamic>>[
       {
         'name': 'Squat Jumps',

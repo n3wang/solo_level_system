@@ -497,11 +497,13 @@ class _CollectibleCardDetailDialogState
         visuals.isNotEmpty || (hasPicture && pictureFit == BoxFit.cover);
     final iconColor = darkPicture ? Colors.white : scheme.onSurface;
     final plateHeight = CollectibleCardLayout.nameplateHeight(size.height);
+    // A just-acquired reveal may carry the card as it was before buying.
+    final owned = card.isAcquired || widget.acquiredReveal;
     final showFacts =
         revealed && !widget.hideCatalogFacts && card.hasCatalogFacts;
 
     return Material(
-      color: scheme.surface,
+      color: card.isAcquired ? scheme.surface : scheme.surfaceContainerHighest,
       elevation: 6,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
@@ -552,6 +554,8 @@ class _CollectibleCardDetailDialogState
                   heartSize: CollectibleCardLayout.detailHeartSize,
                   accentWidth: 5,
                   scaleText: true,
+                  waving: _isPreviewing,
+                  locked: !owned,
                   padding: const EdgeInsets.fromLTRB(
                     AppUiSizes.md,
                     AppUiSizes.sm,

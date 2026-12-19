@@ -162,8 +162,10 @@ const case2Definition = CaseMathCaseDefinition(
       answerType: CaseMathValueFormat.price,
       variables: {
         'price': CaseMathVariableBinding.value('price', tableId: 'products'),
-        'variableCost':
-            CaseMathVariableBinding.value('variableCost', tableId: 'products'),
+        'variableCost': CaseMathVariableBinding.value(
+          'variableCost',
+          tableId: 'products',
+        ),
       },
     ),
     CaseMathQuestionDefinition(
@@ -177,8 +179,10 @@ const case2Definition = CaseMathCaseDefinition(
       variables: {
         'units': CaseMathVariableBinding.value('units', tableId: 'products'),
         'price': CaseMathVariableBinding.value('price', tableId: 'products'),
-        'variableCost':
-            CaseMathVariableBinding.value('variableCost', tableId: 'products'),
+        'variableCost': CaseMathVariableBinding.value(
+          'variableCost',
+          tableId: 'products',
+        ),
       },
     ),
     CaseMathQuestionDefinition(
@@ -186,8 +190,7 @@ const case2Definition = CaseMathCaseDefinition(
       caseId: 'case_2',
       focusTableId: 'products',
       questionText: 'What is total plant revenue across all three products?',
-      math:
-          'units0 * price0 + units1 * price1 + units2 * price2',
+      math: 'units0 * price0 + units1 * price1 + units2 * price2',
       formula: 'Total revenue = Σ (Units × Price)',
       answerType: CaseMathValueFormat.price,
       variables: {
@@ -228,8 +231,7 @@ const case2Definition = CaseMathCaseDefinition(
       caseId: 'case_2',
       focusTableId: 'products',
       questionText: 'What is total variable cost across all three products?',
-      math:
-          'units0 * vc0 + units1 * vc1 + units2 * vc2',
+      math: 'units0 * vc0 + units1 * vc1 + units2 * vc2',
       formula: 'Total VC = Σ (Units × Variable cost)',
       answerType: CaseMathValueFormat.price,
       variables: {
@@ -269,12 +271,10 @@ const case2Definition = CaseMathCaseDefinition(
       id: 'plant_profit_after_fixed',
       caseId: 'case_2',
       focusTableId: 'products',
-      questionText:
-          'What is total plant profit after all listed fixed costs?',
+      questionText: 'What is total plant profit after all listed fixed costs?',
       math:
           '(units0 * price0 + units1 * price1 + units2 * price2) - (units0 * vc0 + units1 * vc1 + units2 * vc2) - (rent + setup + lab + utilities + warehouse + brand)',
-      formula:
-          'Profit = Total revenue − Total VC − Σ Fixed costs',
+      formula: 'Profit = Total revenue − Total VC − Σ Fixed costs',
       answerType: CaseMathValueFormat.price,
       variables: {
         'units0': CaseMathVariableBinding.value(
@@ -323,16 +323,26 @@ const case2Definition = CaseMathCaseDefinition(
           entityRef: 'slot2',
         ),
         'rent': CaseMathVariableBinding.value('plantRent', tableId: 'fixed'),
-        'setup':
-            CaseMathVariableBinding.value('sharedLineSetup', tableId: 'fixed'),
-        'lab':
-            CaseMathVariableBinding.value('sharedQualityLab', tableId: 'fixed'),
-        'utilities':
-            CaseMathVariableBinding.value('utilities', tableId: 'fixed'),
-        'warehouse':
-            CaseMathVariableBinding.value('warehouseLease', tableId: 'fixed'),
-        'brand':
-            CaseMathVariableBinding.value('brandCampaign', tableId: 'fixed'),
+        'setup': CaseMathVariableBinding.value(
+          'sharedLineSetup',
+          tableId: 'fixed',
+        ),
+        'lab': CaseMathVariableBinding.value(
+          'sharedQualityLab',
+          tableId: 'fixed',
+        ),
+        'utilities': CaseMathVariableBinding.value(
+          'utilities',
+          tableId: 'fixed',
+        ),
+        'warehouse': CaseMathVariableBinding.value(
+          'warehouseLease',
+          tableId: 'fixed',
+        ),
+        'brand': CaseMathVariableBinding.value(
+          'brandCampaign',
+          tableId: 'fixed',
+        ),
       },
     ),
     CaseMathQuestionDefinition(
@@ -387,12 +397,13 @@ const case2Definition = CaseMathCaseDefinition(
       questionText:
           'Shared line setup is split between {sharedProduct0} and {sharedProduct1} by units produced. How much setup cost is allocated to {sharedProduct0}?',
       math: 'setup * unitsA / (unitsA + unitsB)',
-      formula:
-          'Allocated fixed = Shared cost × (Product units ÷ Shared units)',
+      formula: 'Allocated fixed = Shared cost × (Product units ÷ Shared units)',
       answerType: CaseMathValueFormat.price,
       variables: {
-        'setup':
-            CaseMathVariableBinding.value('sharedLineSetup', tableId: 'fixed'),
+        'setup': CaseMathVariableBinding.value(
+          'sharedLineSetup',
+          tableId: 'fixed',
+        ),
         'unitsA': CaseMathVariableBinding.value(
           'units',
           tableId: 'products',
@@ -412,12 +423,13 @@ const case2Definition = CaseMathCaseDefinition(
       questionText:
           'Shared quality lab is split between {sharedProduct0} and {sharedProduct1} by units. How much lab cost is allocated to {sharedProduct1}?',
       math: 'lab * unitsB / (unitsA + unitsB)',
-      formula:
-          'Allocated fixed = Shared cost × (Product units ÷ Shared units)',
+      formula: 'Allocated fixed = Shared cost × (Product units ÷ Shared units)',
       answerType: CaseMathValueFormat.price,
       variables: {
-        'lab':
-            CaseMathVariableBinding.value('sharedQualityLab', tableId: 'fixed'),
+        'lab': CaseMathVariableBinding.value(
+          'sharedQualityLab',
+          tableId: 'fixed',
+        ),
         'unitsA': CaseMathVariableBinding.value(
           'units',
           tableId: 'products',
@@ -438,8 +450,7 @@ const case2Definition = CaseMathCaseDefinition(
           'After allocating shared line setup and quality lab by units to {sharedProduct0} and {sharedProduct1}, what is {sharedProduct0} product profit (CM − its allocated shared fixed costs)?',
       math:
           'unitsA * (priceA - vcA) - setup * unitsA / (unitsA + unitsB) - lab * unitsA / (unitsA + unitsB)',
-      formula:
-          'Product profit = Total CM − Allocated shared fixed costs',
+      formula: 'Product profit = Total CM − Allocated shared fixed costs',
       answerType: CaseMathValueFormat.price,
       variables: {
         'unitsA': CaseMathVariableBinding.value(
@@ -462,10 +473,14 @@ const case2Definition = CaseMathCaseDefinition(
           tableId: 'products',
           entityRef: 'shared1',
         ),
-        'setup':
-            CaseMathVariableBinding.value('sharedLineSetup', tableId: 'fixed'),
-        'lab':
-            CaseMathVariableBinding.value('sharedQualityLab', tableId: 'fixed'),
+        'setup': CaseMathVariableBinding.value(
+          'sharedLineSetup',
+          tableId: 'fixed',
+        ),
+        'lab': CaseMathVariableBinding.value(
+          'sharedQualityLab',
+          tableId: 'fixed',
+        ),
       },
     ),
     CaseMathQuestionDefinition(
@@ -475,7 +490,8 @@ const case2Definition = CaseMathCaseDefinition(
       questionText:
           'If {product} raises price by {priceUplift}% but volume falls by {volumeDrop}%, what is its new revenue?',
       math: 'units * (1 - volumeDrop / 100) * price * (1 + priceUplift / 100)',
-      formula: 'New revenue = Units × (1 − volume drop) × Price × (1 + price uplift)',
+      formula:
+          'New revenue = Units × (1 − volume drop) × Price × (1 + price uplift)',
       answerType: CaseMathValueFormat.price,
       variables: {
         'units': CaseMathVariableBinding.value('units', tableId: 'products'),
@@ -501,8 +517,10 @@ const case2Definition = CaseMathCaseDefinition(
       answerType: CaseMathValueFormat.price,
       variables: {
         'units': CaseMathVariableBinding.value('units', tableId: 'products'),
-        'variableCost':
-            CaseMathVariableBinding.value('variableCost', tableId: 'products'),
+        'variableCost': CaseMathVariableBinding.value(
+          'variableCost',
+          tableId: 'products',
+        ),
         'vcUplift': CaseMathVariableBinding.random(
           CaseMathRange(10, 25),
           format: CaseMathValueFormat.number,

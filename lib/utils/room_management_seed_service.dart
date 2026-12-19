@@ -45,51 +45,49 @@ class RoomManagementSeedService {
     required Box<dynamic> mgmtBox,
   }) async {
     final existingRoomRaw = roomsBox.get(pack.id);
-    final room =
-        existingRoomRaw is Map
-            ? RoomModel.fromMap(existingRoomRaw)
-            : RoomModel(
-                id: pack.id,
-                name: pack.name,
-                description: pack.description,
-                isActive: true,
-              );
+    final room = existingRoomRaw is Map
+        ? RoomModel.fromMap(existingRoomRaw)
+        : RoomModel(
+            id: pack.id,
+            name: pack.name,
+            description: pack.description,
+            isActive: true,
+          );
     await roomsBox.put(pack.id, room.toMap());
 
     final existingMgmtRaw = mgmtBox.get(pack.id);
-    final previous =
-        existingMgmtRaw is Map
-            ? RoomManagementModel.fromMap(existingMgmtRaw)
-            : const RoomManagementModel();
+    final previous = existingMgmtRaw is Map
+        ? RoomManagementModel.fromMap(existingMgmtRaw)
+        : const RoomManagementModel();
 
     final matchedTracks = _tracksForPack(pack, allTracks);
-    final trackRefs =
-        matchedTracks
-            .map((t) => _assetRefForTrack(t))
-            .toList(growable: false);
+    final trackRefs = matchedTracks
+        .map((t) => _assetRefForTrack(t))
+        .toList(growable: false);
 
-    final hasPersistedTracks =
-        previous.selectedTracks.any((t) => t.trim().isNotEmpty);
+    final hasPersistedTracks = previous.selectedTracks.any(
+      (t) => t.trim().isNotEmpty,
+    );
     final nextTracks = hasPersistedTracks ? previous.selectedTracks : trackRefs;
 
-    final safeTracks =
-        nextTracks.where((t) => t.trim().isNotEmpty).toList(growable: false);
-    final resolvedTracks =
-        safeTracks.isEmpty
-            ? [
-              _assetRefForTrack(
-                matchedTracks.isNotEmpty ? matchedTracks.first : allTracks.first,
-              ),
-            ]
-            : safeTracks;
+    final safeTracks = nextTracks
+        .where((t) => t.trim().isNotEmpty)
+        .toList(growable: false);
+    final resolvedTracks = safeTracks.isEmpty
+        ? [
+            _assetRefForTrack(
+              matchedTracks.isNotEmpty ? matchedTracks.first : allTracks.first,
+            ),
+          ]
+        : safeTracks;
 
-    final nextVisuals =
-        previous.selectedVisuals.isNotEmpty
-            ? previous.selectedVisuals
-            : pack.visuals;
+    final nextVisuals = previous.selectedVisuals.isNotEmpty
+        ? previous.selectedVisuals
+        : pack.visuals;
 
-    final nextPhrases =
-        previous.phrases.isNotEmpty ? previous.phrases : pack.phrases;
+    final nextPhrases = previous.phrases.isNotEmpty
+        ? previous.phrases
+        : pack.phrases;
 
     final merged = RoomManagementModel(
       selectedTracks: resolvedTracks,
@@ -200,10 +198,7 @@ const List<_HardcodedRoomPack> _hardcodedRooms = [
         isGif: true,
       ),
     ],
-    phrases: [
-      'Quiet focus. Steady progress.',
-      'Eerie calm — keep the streak.',
-    ],
+    phrases: ['Quiet focus. Steady progress.', 'Eerie calm — keep the streak.'],
   ),
   _HardcodedRoomPack(
     id: 'room_lab',
@@ -211,11 +206,26 @@ const List<_HardcodedRoomPack> _hardcodedRooms = [
     description: 'Late-night experiment energy.',
     trackPrefixes: ['lab_'],
     visuals: [
-      RoomVisualConfig(path: 'asset:assets/images/album/lab_1.gif', isGif: true),
-      RoomVisualConfig(path: 'asset:assets/images/album/lab_2.gif', isGif: true),
-      RoomVisualConfig(path: 'asset:assets/images/album/lab_3.gif', isGif: true),
-      RoomVisualConfig(path: 'asset:assets/images/album/lab_4.gif', isGif: true),
-      RoomVisualConfig(path: 'asset:assets/images/album/lab_4.jpg', isGif: false),
+      RoomVisualConfig(
+        path: 'asset:assets/images/album/lab_1.gif',
+        isGif: true,
+      ),
+      RoomVisualConfig(
+        path: 'asset:assets/images/album/lab_2.gif',
+        isGif: true,
+      ),
+      RoomVisualConfig(
+        path: 'asset:assets/images/album/lab_3.gif',
+        isGif: true,
+      ),
+      RoomVisualConfig(
+        path: 'asset:assets/images/album/lab_4.gif',
+        isGif: true,
+      ),
+      RoomVisualConfig(
+        path: 'asset:assets/images/album/lab_4.jpg',
+        isGif: false,
+      ),
     ],
     phrases: [
       'Hypothesis: you finish strong today.',
@@ -228,13 +238,19 @@ const List<_HardcodedRoomPack> _hardcodedRooms = [
     description: 'Retro city pop and neon nights.',
     trackPrefixes: ['90s_jap_', 'kiraisuki'],
     visuals: [
-      RoomVisualConfig(path: 'asset:assets/images/album/90s_jap_1.gif', isGif: true),
-      RoomVisualConfig(path: 'asset:assets/images/album/90s_jap_2.gif', isGif: true),
-      RoomVisualConfig(path: 'asset:assets/images/album/90s_jap_3.gif', isGif: true),
+      RoomVisualConfig(
+        path: 'asset:assets/images/album/90s_jap_1.gif',
+        isGif: true,
+      ),
+      RoomVisualConfig(
+        path: 'asset:assets/images/album/90s_jap_2.gif',
+        isGif: true,
+      ),
+      RoomVisualConfig(
+        path: 'asset:assets/images/album/90s_jap_3.gif',
+        isGif: true,
+      ),
     ],
-    phrases: [
-      'Neon focus. Vinyl dreams.',
-      'Tape hiss and flow state.',
-    ],
+    phrases: ['Neon focus. Vinyl dreams.', 'Tape hiss and flow state.'],
   ),
 ];
