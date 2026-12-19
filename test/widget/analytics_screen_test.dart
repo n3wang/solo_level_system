@@ -13,7 +13,6 @@ import 'package:solo_level_system/models/workout_session_model.dart';
 import 'package:solo_level_system/models/workout_set_category_model.dart';
 import 'package:solo_level_system/screens/analytics_screen.dart';
 import 'package:solo_level_system/widgets/character/character_stat_panel.dart';
-import 'package:solo_level_system/widgets/character/weekly_activity_overview.dart';
 
 void main() {
   setUpAll(() async {
@@ -35,7 +34,9 @@ void main() {
     await tearDownTestHive();
   });
 
-  testWidgets('Analytics tabs, library action, and stats views', (tester) async {
+  testWidgets('Analytics tabs, library action, and stats views', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -49,7 +50,7 @@ void main() {
     expect(find.widgetWithText(Tab, 'Collection'), findsOneWidget);
     expect(find.widgetWithText(Tab, 'Overview'), findsNothing);
     expect(find.widgetWithText(Tab, 'Cards'), findsNothing);
-    expect(find.text('Show stats'), findsNothing);
+    expect(find.byType(CharacterStatPanel), findsNothing);
     // Library button lives beside "New Cards" in Collection only.
     expect(find.byTooltip('Card library'), findsOneWidget);
 
@@ -58,13 +59,18 @@ void main() {
 
     expect(find.byTooltip('Card library'), findsNothing);
 
-    expect(find.text('Show stats'), findsOneWidget);
-    await tester.tap(find.text('Show stats'));
-    await tester.pumpAndSettle();
-
+    // Stats start as a pile; tapping deals them out and back.
     expect(find.byType(CharacterStatPanel), findsOneWidget);
-    expect(find.byType(WeeklyActivityOverview), findsOneWidget);
-    expect(find.text('Hide stats'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('^Show character stats')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('STR'));
+    await tester.pumpAndSettle();
+    expect(
+      find.bySemanticsLabel(RegExp('^Hide character stats')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();

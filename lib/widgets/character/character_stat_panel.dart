@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/heatmap_layout.dart';
@@ -5,12 +7,42 @@ import 'package:solo_level_system/models/card_model.dart';
 import 'package:solo_level_system/utils/character_stats_service.dart';
 
 /// RPG-style character sheet: the six ability stats built up by acquiring
-/// cards, plus the combat-facing numbers they derive (attack damage,
-/// attack speed, armor, max health, crit/evasion, luck).
-class CharacterStatPanel extends StatelessWidget {
+/// cards. Starts as a small pile of stat cards on the right; tapping it deals
+/// them out into a row, and tapping again gathers them back.
+class CharacterStatPanel extends StatefulWidget {
   const CharacterStatPanel({super.key, required this.cards});
 
   final List<CardModel> cards;
+
+  @override
+  State<CharacterStatPanel> createState() => _CharacterStatPanelState();
+}
+
+class _CharacterStatPanelState extends State<CharacterStatPanel>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _deal = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
+
+  bool get _open =>
+      _deal.status == AnimationStatus.forward ||
+      _deal.status == AnimationStatus.completed;
+
+  @override
+  void dispose() {
+    _deal.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    if (_open) {
+      _deal.reverse();
+    } else {
+      _deal.forward();
+    }
+    setState(() {});
+  }
 
   String _formatStat(double value) => value == value.roundToDouble()
       ? value.toInt().toString()
@@ -18,76 +50,92 @@ class CharacterStatPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totals = CharacterStatsService.totals(cards);
-    final combat = CharacterCombatStats.from(totals);
+    final totals = CharacterStatsService.totals(widget.cards);
+    const stats = CharacterStat.values;
+    final n = stats.length;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _deal.duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 520);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final layout = HeatmapLayout.forWidth(constraints.maxWidth);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            const SizedBox(height: AppUiSizes.md),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Wrap(
-                spacing: layout.gap,
-                runSpacing: layout.gap,
-                alignment: WrapAlignment.end,
-                children: [
-                  for (final stat in CharacterStat.values)
-                    _StatChip(
-                      label: stat.abbreviation,
-                      value: _formatStat(totals[stat] ?? 0),
-                      width: layout.cellSize,
-                    ),
-                ],
+        final gap = layout.gap * 2;
+        // Shrink the cards if a full row would not fit.
+        final width = math.min(
+          layout.cellSize,
+          (constraints.maxWidth - gap * (n - 1)) / n,
+        );
+        final height = width * HeatmapLayout.statChipHeightFactor;
+
+        return Padding(
+          padding: const EdgeInsets.only(top: AppUiSizes.md),
+          child: Semantics(
+            button: true,
+            expanded: _open,
+            label: _open ? 'Hide character stats' : 'Show character stats',
+            child: SizedBox(
+              height: height,
+              child: AnimatedBuilder(
+                animation: _deal,
+                builder: (context, _) {
+                  final cards = <Widget>[];
+                  // Paint the pile bottom-up so STR ends on top.
+                  for (var i = n - 1; i >= 0; i--) {
+                    // Stagger: the card nearest the pile moves first when
+                    // dealing; all start together when gathering.
+                    final from = (n - 1 - i) / n * 0.45;
+                    final local = ((_deal.value - from) / (1 - from)).clamp(
+                      0.0,
+                      1.0,
+                    );
+                    final t = Curves.easeOutBack.transform(local);
+                    final rowRight = (n - 1 - i) * (width + gap);
+                    final right = rowRight * t;
+                    cards.add(
+                      Positioned(
+                        right: right,
+                        top: 0,
+                        width: width,
+                        height: height,
+                        // Gathered, only the top card shows; the rest fade
+                        // in as they slide out.
+                        child: Opacity(
+                          opacity: i == 0 ? 1 : math.min(1.0, local * 3),
+                          child: _StatChip(
+                            label: stats[i].abbreviation,
+                            value: _formatStat(totals[stats[i]] ?? 0),
+                            width: width,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  // While gathered, only the pile is tappable; open, the
+                  // whole row is.
+                  final hitWidth =
+                      width + (n - 1) * (width + gap) * _deal.value;
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      ...cards,
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: hitWidth,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _toggle,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
-            const SizedBox(height: AppUiSizes.lg),
-            Wrap(
-              spacing: AppUiSizes.lg,
-              runSpacing: AppUiSizes.sm,
-              alignment: WrapAlignment.end,
-              children: [
-                _DerivedStat(
-                  icon: Icons.local_fire_department_outlined,
-                  label: 'Attack Dmg',
-                  value: _formatStat(combat.attackDamage),
-                ),
-                _DerivedStat(
-                  icon: Icons.speed_outlined,
-                  label: 'Attack Spd',
-                  value: _formatStat(combat.attackSpeed),
-                ),
-                _DerivedStat(
-                  icon: Icons.shield_outlined,
-                  label: 'Armor',
-                  value: _formatStat(combat.armor),
-                ),
-                _DerivedStat(
-                  icon: Icons.favorite_outline,
-                  label: 'Max HP',
-                  value: _formatStat(combat.maxHealth),
-                ),
-                _DerivedStat(
-                  icon: Icons.gps_fixed_outlined,
-                  label: 'Crit',
-                  value: '${combat.critChancePercent}%',
-                ),
-                _DerivedStat(
-                  icon: Icons.directions_run_outlined,
-                  label: 'Evasion',
-                  value: '${combat.evasionChancePercent}%',
-                ),
-                _DerivedStat(
-                  icon: Icons.auto_awesome_outlined,
-                  label: 'Luck',
-                  value: _formatStat(combat.luck),
-                ),
-              ],
-            ),
-          ],
+          ),
         );
       },
     );
@@ -127,37 +175,6 @@ class _StatChip extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _DerivedStat extends StatelessWidget {
-  const _DerivedStat({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: AppUiSizes.sm, color: scheme.onSurfaceVariant),
-        const SizedBox(width: AppUiSizes.xs),
-        Text(
-          '$label $value',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
     );
   }
 }
