@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:hive/hive.dart';
+import 'package:solo_level_system/config/app_environment.dart';
 import 'package:solo_level_system/models/card_model.dart';
 import 'package:solo_level_system/utils/chrono_atlas_scoring.dart';
 
@@ -31,7 +32,9 @@ class CollectibleDeckSeedService {
       await Hive.openBox<CardModel>(_boxName);
     }
     final box = Hive.box<CardModel>(_boxName);
-    await _seedDnd5e(box);
+    if (AppEnvironment.isDev) {
+      await _seedDnd5e(box);
+    }
     await _seedNpc(box);
     await _seedDecks(box);
   }

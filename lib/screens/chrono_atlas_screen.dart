@@ -35,28 +35,28 @@ enum ChronoAtlasSessionMode {
 
 extension ChronoAtlasSessionModeX on ChronoAtlasSessionMode {
   String get title => switch (this) {
-        ChronoAtlasSessionMode.mixed => 'Chrono Atlas',
-        ChronoAtlasSessionMode.geo => 'Atlas Geo',
-        ChronoAtlasSessionMode.time => 'Atlas Time',
-      };
+    ChronoAtlasSessionMode.mixed => 'Chrono Atlas',
+    ChronoAtlasSessionMode.geo => 'Atlas Geo',
+    ChronoAtlasSessionMode.time => 'Atlas Time',
+  };
 
   String get subtitle => switch (this) {
-        ChronoAtlasSessionMode.mixed => 'Pin the place and year',
-        ChronoAtlasSessionMode.geo => 'Pin where it belongs',
-        ChronoAtlasSessionMode.time => 'Scrub when it happened',
-      };
+    ChronoAtlasSessionMode.mixed => 'Pin the place and year',
+    ChronoAtlasSessionMode.geo => 'Pin where it belongs',
+    ChronoAtlasSessionMode.time => 'Scrub when it happened',
+  };
 
   String get highScoreKey => switch (this) {
-        ChronoAtlasSessionMode.mixed => 'chrono_atlas_high_scores',
-        ChronoAtlasSessionMode.geo => 'chrono_atlas_geo_high_scores',
-        ChronoAtlasSessionMode.time => 'chrono_atlas_time_high_scores',
-      };
+    ChronoAtlasSessionMode.mixed => 'chrono_atlas_high_scores',
+    ChronoAtlasSessionMode.geo => 'chrono_atlas_geo_high_scores',
+    ChronoAtlasSessionMode.time => 'chrono_atlas_time_high_scores',
+  };
 
   IconData get hubIcon => switch (this) {
-        ChronoAtlasSessionMode.mixed => Icons.public,
-        ChronoAtlasSessionMode.geo => Icons.place_outlined,
-        ChronoAtlasSessionMode.time => Icons.timeline,
-      };
+    ChronoAtlasSessionMode.mixed => Icons.public,
+    ChronoAtlasSessionMode.geo => Icons.place_outlined,
+    ChronoAtlasSessionMode.time => Icons.timeline,
+  };
 }
 
 /// A round asks for one thing only: where it belongs, or when it happened.
@@ -167,47 +167,47 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
       ChronoAtlasMapConfig.shapeAsset,
       shapeDataField: ChronoAtlasMapConfig.shapeDataField,
     );
-    _zoomPanBehavior = _TapZoomPanBehavior(
-      enablePanning: true,
-      enablePinching: true,
-      zoomLevel: _worldZoom,
-      minZoomLevel: 1,
-      maxZoomLevel: 8,
-      focalLatLng: const MapLatLng(20, 10),
-      showToolbar: false,
-    )
-      ..onTap = _onMapTap
-      ..onZoomIn = () {
-        if (!mounted || !_showSessionMiniatures) return;
-        setState(_clearMiniaturesForInteraction);
-      };
+    _zoomPanBehavior =
+        _TapZoomPanBehavior(
+            enablePanning: true,
+            enablePinching: true,
+            zoomLevel: _worldZoom,
+            minZoomLevel: 1,
+            maxZoomLevel: 8,
+            focalLatLng: const MapLatLng(20, 10),
+            showToolbar: false,
+          )
+          ..onTap = _onMapTap
+          ..onZoomIn = () {
+            if (!mounted || !_showSessionMiniatures) return;
+            setState(_clearMiniaturesForInteraction);
+          };
   }
 
   static int get _defaultYear => ((_minYear + _maxYear) / 2).round();
 
   static int _eraMin(_YearEra era) => switch (era) {
-        _YearEra.bce => _minYear,
-        _YearEra.early => 0,
-        _YearEra.modern => 1500,
-      };
+    _YearEra.bce => _minYear,
+    _YearEra.early => 0,
+    _YearEra.modern => 1500,
+  };
 
   static int _eraMax(_YearEra era) => switch (era) {
-        _YearEra.bce => -1,
-        _YearEra.early => 1500,
-        _YearEra.modern => _maxYear,
-      };
+    _YearEra.bce => -1,
+    _YearEra.early => 1500,
+    _YearEra.modern => _maxYear,
+  };
 
   static String _eraLabel(_YearEra era) => switch (era) {
-        _YearEra.bce => 'BCE',
-        _YearEra.early => '0 – 1500',
-        _YearEra.modern => '1500+',
-      };
+    _YearEra.bce => 'BCE',
+    _YearEra.early => '0 – 1500',
+    _YearEra.modern => '1500+',
+  };
 
   int get _scrubberMin {
     final era = _selectedEra;
     var min = era != null ? _eraMin(era) : _minYear;
-    final answer =
-        _phase == _RoundPhase.reveal ? _current.card.year : null;
+    final answer = _phase == _RoundPhase.reveal ? _current.card.year : null;
     if (answer != null && answer < min) min = answer;
     return min;
   }
@@ -215,8 +215,7 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
   int get _scrubberMax {
     final era = _selectedEra;
     var max = era != null ? _eraMax(era) : _maxYear;
-    final answer =
-        _phase == _RoundPhase.reveal ? _current.card.year : null;
+    final answer = _phase == _RoundPhase.reveal ? _current.card.year : null;
     if (answer != null && answer > max) max = answer;
     return max;
   }
@@ -272,16 +271,13 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
           .map((card) => _Round(card: card, mode: _pickMode(card, rng)))
           .toList();
       if (!mounted) return;
-      final startWithPreview =
-          widget.sessionMode == ChronoAtlasSessionMode.geo;
+      final startWithPreview = widget.sessionMode == ChronoAtlasSessionMode.geo;
       setState(() {
         _deck = deck;
         _loading = false;
         _error = null;
-        _phase =
-            startWithPreview ? _RoundPhase.preview : _RoundPhase.guess;
-        _previewSecondsLeft =
-            startWithPreview ? _previewDurationSeconds : 0;
+        _phase = startWithPreview ? _RoundPhase.preview : _RoundPhase.guess;
+        _previewSecondsLeft = startWithPreview ? _previewDurationSeconds : 0;
         _roundIndex = 0;
       });
       // Wait for SfMaps to mount with the fresh controller before mutating
@@ -393,11 +389,8 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
       _setMarkers(
         round.card.pins
             .map(
-              (p) => _MarkerSpec(
-                lat: p.lat,
-                lng: p.lng,
-                kind: _MarkerKind.answer,
-              ),
+              (p) =>
+                  _MarkerSpec(lat: p.lat, lng: p.lng, kind: _MarkerKind.answer),
             )
             .toList(),
       );
@@ -407,7 +400,8 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
       _zoomPanBehavior.focalLatLng = focal;
       _setHomeView(focal, _worldZoom);
       // Geo / mixed: show prior session pins as card miniatures until first tap.
-      _showSessionMiniatures = _sessionPins.isNotEmpty &&
+      _showSessionMiniatures =
+          _sessionPins.isNotEmpty &&
           (widget.sessionMode == ChronoAtlasSessionMode.geo ||
               widget.sessionMode == ChronoAtlasSessionMode.mixed);
       _setMarkers(_sessionMiniatureMarkers());
@@ -472,9 +466,7 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
   }) {
     if (mode != _RoundMode.year || !card.hasYear) return;
     if (widget.sessionMode == ChronoAtlasSessionMode.geo) return;
-    _sessionYears.add(
-      _SessionYearPin(year: card.year!, card: card.source),
-    );
+    _sessionYears.add(_SessionYearPin(year: card.year!, card: card.source));
   }
 
   double _yearTrackFraction(int year) {
@@ -590,11 +582,7 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
           kind: _MarkerKind.guess,
         ),
         ...round.card.pins.map(
-          (p) => _MarkerSpec(
-            lat: p.lat,
-            lng: p.lng,
-            kind: _MarkerKind.answer,
-          ),
+          (p) => _MarkerSpec(lat: p.lat, lng: p.lng, kind: _MarkerKind.answer),
         ),
       ]);
     } else {
@@ -892,10 +880,7 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
       centerHint = Text(
         '$_previewSecondsLeft',
         textAlign: TextAlign.center,
-        style: hintStyle.copyWith(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-        ),
+        style: hintStyle.copyWith(fontSize: 22, fontWeight: FontWeight.w800),
       );
     } else if (_current.mode == _RoundMode.place &&
         _phase == _RoundPhase.guess) {
@@ -928,9 +913,7 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
           ),
           // Keep the far right clear for the objective card (or mirror exit).
           SizedBox(
-            width: _phase == _RoundPhase.preview
-                ? 48
-                : _overlayCardWidth + 8,
+            width: _phase == _RoundPhase.preview ? 48 : _overlayCardWidth + 8,
           ),
         ],
       ),
@@ -985,8 +968,7 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
 
   Widget _buildYearScrubber() {
     final locked = _phase != _RoundPhase.guess;
-    final answerYear =
-        _phase == _RoundPhase.reveal ? _current.card.year : null;
+    final answerYear = _phase == _RoundPhase.reveal ? _current.card.year : null;
     final showTimeline = _selectedEra != null || answerYear != null;
     final visiblePins = _sessionYears
         .where((p) => p.year >= _scrubberMin && p.year <= _scrubberMax)
@@ -1047,9 +1029,10 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
                   children: [
                     for (final pin in visiblePins)
                       Positioned(
-                        left: (_xForYear(width, pin.year) -
-                                _miniatureCardWidth / 2)
-                            .clamp(0.0, width - _miniatureCardWidth),
+                        left:
+                            (_xForYear(width, pin.year) -
+                                    _miniatureCardWidth / 2)
+                                .clamp(0.0, width - _miniatureCardWidth),
                         top: 0,
                         child: _buildSessionMiniature(pin.card),
                       ),
@@ -1065,7 +1048,7 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
                         onChanged: locked
                             ? null
                             : (value) =>
-                                setState(() => _yearGuess = value.round()),
+                                  setState(() => _yearGuess = value.round()),
                       ),
                     ),
                     for (final pin in visiblePins)
@@ -1094,8 +1077,10 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
                       ),
                     for (final pin in visiblePins)
                       Positioned(
-                        left: (_xForYear(width, pin.year) - 28)
-                            .clamp(0.0, width - 56),
+                        left: (_xForYear(width, pin.year) - 28).clamp(
+                          0.0,
+                          width - 56,
+                        ),
                         width: 56,
                         bottom: 0,
                         child: IgnorePointer(
@@ -1254,15 +1239,15 @@ class _ChronoAtlasScreenState extends State<ChronoAtlasScreen> {
       child: switch (marker.kind) {
         _MarkerKind.miniature => _buildSessionMiniature(marker.card!),
         _MarkerKind.guess => const Icon(
-            Icons.location_on,
-            color: Colors.redAccent,
-            size: 32,
-          ),
+          Icons.location_on,
+          color: Colors.redAccent,
+          size: 32,
+        ),
         _MarkerKind.answer => Icon(
-            Icons.flag,
-            color: AppColorPalette.success,
-            size: 28,
-          ),
+          Icons.flag,
+          color: AppColorPalette.success,
+          size: 28,
+        ),
       },
     );
   }
@@ -1669,10 +1654,7 @@ class _SessionMapPin {
 }
 
 class _SessionYearPin {
-  const _SessionYearPin({
-    required this.year,
-    required this.card,
-  });
+  const _SessionYearPin({required this.year, required this.card});
 
   final int year;
   final CardModel card;

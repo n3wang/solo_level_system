@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show ValueNotifier;
 import 'package:hive/hive.dart';
 import 'package:hotkey_manager/hotkey_manager.dart';
+import 'package:solo_level_system/config/app_environment.dart';
 import 'package:solo_level_system/models/user_settings_model.dart';
 import 'package:solo_level_system/utils/timer_controller.dart';
 import 'package:tray_manager/tray_manager.dart';
@@ -65,7 +66,7 @@ class DesktopShellService with TrayListener, WindowListener {
       'assets/images/tray/tray_icon.png',
       isTemplate: true,
     );
-    await trayManager.setToolTip('Solo Level System');
+    await trayManager.setToolTip(AppEnvironment.appDisplayName);
     await _rebuildTrayMenu();
     await registerHotkeys();
 

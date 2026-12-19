@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
@@ -10,7 +9,7 @@ import 'package:solo_level_system/widgets/common/settings_rect_chip.dart';
 import 'package:solo_level_system/widgets/games/case_math_keypad.dart';
 
 /// Compact solution calculator: digits + + − × ÷ ( ) = C.
-/// Transparent chrome — only keys / display are opaque so content below shows.
+/// Opaque panel so key taps (especially backspace) are not eaten by the table.
 /// Table cell and results-list taps insert values via [insertValue].
 class CaseMathCalculator extends StatefulWidget {
   const CaseMathCalculator({
@@ -268,11 +267,17 @@ class CaseMathCalculatorState extends State<CaseMathCalculator> {
   @override
   Widget build(BuildContext context) {
     final surface = Theme.of(context).scaffoldBackgroundColor;
-    return _HitTestPassthrough(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    return Material(
+      color: surface,
+      elevation: 3,
+      shadowColor: Colors.black26,
+      borderRadius: BorderRadius.circular(AppUiSizes.radiusMd),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
           SizedBox(
             width: widget.width,
             child: Column(
@@ -408,6 +413,7 @@ class CaseMathCalculatorState extends State<CaseMathCalculator> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -558,22 +564,5 @@ class CaseMathCalculatorPanel extends StatelessWidget {
         ),
       ],
     );
-  }
-}
-
-/// Lets taps miss empty space and fall through to widgets below a [Stack].
-class _HitTestPassthrough extends SingleChildRenderObjectWidget {
-  const _HitTestPassthrough({required Widget child}) : super(child: child);
-
-  @override
-  RenderHitTestPassthrough createRenderObject(BuildContext context) {
-    return RenderHitTestPassthrough();
-  }
-}
-
-class RenderHitTestPassthrough extends RenderProxyBox {
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    return hitTestChildren(result, position: position);
   }
 }

@@ -78,7 +78,7 @@ class MiniGames {
         MiniGameEntry(
           id: TimesTablesScreen.highScoreKey,
           title: 'Times Tables',
-          subtitle: 'Race through multiplication facts',
+          subtitle: 'Tables, fractions, and factorial races',
           icon: Icons.grid_on_outlined,
           accent: AppColorPalette.color3,
           build: ({required String exitLabel}) => TimesTablesScreen(

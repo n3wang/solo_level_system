@@ -204,7 +204,8 @@ class _JournalModalState extends State<JournalModal> {
     super.initState();
     _selectedDay = JournalService.dayOnly(DateTime.now());
     _scrollMode = JournalService.scrollModeEnabled;
-    _friendsVisible = JournalService.friendsVisibilityEnabled &&
+    _friendsVisible =
+        JournalService.friendsVisibilityEnabled &&
         AccountSession.instance.loggedIn.value;
     _taskMode = JournalService.taskModeEnabled;
     // After a completed focus session, or during an active workout set.
@@ -270,9 +271,9 @@ class _JournalModalState extends State<JournalModal> {
     if (enabled && !AccountSession.instance.loggedIn.value) {
       // Close journal, then jump to Settings → Integrations for sign-in.
       if (mounted) {
-        Navigator.of(context).pop(
-          JournalModalResult(resumeBreak: widget.awaitingBreakResume),
-        );
+        Navigator.of(
+          context,
+        ).pop(JournalModalResult(resumeBreak: widget.awaitingBreakResume));
       }
       AppNav.openSettingsAccount();
       return;

@@ -33,6 +33,9 @@ class CaseMathValueDefinition {
     this.decimalPlaces = 0,
     this.isDistractor = false,
 
+    /// Compact column / row label for narrow layouts. Falls back to [name].
+    this.shortName,
+
     /// When true on a fixed-cost row, allocate this cost across [sharedProductIds].
     this.sharedAcrossProducts = false,
   });
@@ -45,7 +48,10 @@ class CaseMathValueDefinition {
   final CaseMathRange growthRange;
   final int decimalPlaces;
   final bool isDistractor;
+  final String? shortName;
   final bool sharedAcrossProducts;
+
+  String get headerLabel => shortName ?? name;
 }
 
 /// One renderable / generatable table inside a case.

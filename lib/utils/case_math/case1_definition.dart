@@ -43,6 +43,7 @@ const case1Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'operatingCosts',
           name: 'Operating costs',
+          shortName: 'Op. costs',
           caseId: 'case_1',
           range: CaseMathRange(11000000, 15000000),
           format: CaseMathValueFormat.price,
@@ -58,6 +59,7 @@ const case1Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'avgPrice',
           name: 'Avg price / transaction',
+          shortName: 'Avg price',
           caseId: 'case_1',
           range: CaseMathRange(5.20, 7.80),
           format: CaseMathValueFormat.price,
@@ -67,6 +69,7 @@ const case1Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'capitalGains',
           name: 'Capital gains',
+          shortName: 'Cap. gains',
           caseId: 'case_1',
           range: CaseMathRange(180000, 920000),
           format: CaseMathValueFormat.price,
@@ -76,6 +79,7 @@ const case1Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'goodwillAmortization',
           name: 'Goodwill amortization',
+          shortName: 'Goodwill',
           caseId: 'case_1',
           range: CaseMathRange(420000, 1800000),
           format: CaseMathValueFormat.price,
@@ -85,6 +89,7 @@ const case1Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'deferredTaxLiability',
           name: 'Deferred tax liability',
+          shortName: 'Def. tax',
           caseId: 'case_1',
           range: CaseMathRange(310000, 1400000),
           format: CaseMathValueFormat.price,
@@ -94,6 +99,7 @@ const case1Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'unrealizedFxGain',
           name: 'Unrealized FX gain',
+          shortName: 'FX gain',
           caseId: 'case_1',
           range: CaseMathRange(90000, 680000),
           format: CaseMathValueFormat.price,
@@ -103,6 +109,7 @@ const case1Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'accumulatedDepreciation',
           name: 'Accumulated depreciation',
+          shortName: 'Acc. depr.',
           caseId: 'case_1',
           range: CaseMathRange(2200000, 7800000),
           format: CaseMathValueFormat.price,

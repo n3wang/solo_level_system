@@ -27,6 +27,7 @@ const case2Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'units',
           name: 'Units produced',
+          shortName: 'Units',
           caseId: 'case_2',
           range: CaseMathRange(12000, 48000),
           growthRange: CaseMathRange(0.92, 1.18),
@@ -34,6 +35,7 @@ const case2Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'price',
           name: 'Price / unit',
+          shortName: 'Price',
           caseId: 'case_2',
           range: CaseMathRange(28.40, 124.80),
           format: CaseMathValueFormat.price,
@@ -43,6 +45,7 @@ const case2Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'variableCost',
           name: 'Variable cost / unit',
+          shortName: 'Var. cost',
           caseId: 'case_2',
           range: CaseMathRange(16.20, 79.40),
           format: CaseMathValueFormat.price,
@@ -52,6 +55,7 @@ const case2Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'scrapRate',
           name: 'Scrap rate',
+          shortName: 'Scrap',
           caseId: 'case_2',
           range: CaseMathRange(1.2, 6.8),
           format: CaseMathValueFormat.percentage,
@@ -62,6 +66,7 @@ const case2Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'changeoverMinutes',
           name: 'Changeover minutes',
+          shortName: 'Changeover',
           caseId: 'case_2',
           range: CaseMathRange(18, 95),
           growthRange: CaseMathRange(0.90, 1.20),
@@ -70,6 +75,7 @@ const case2Definition = CaseMathCaseDefinition(
         CaseMathValueDefinition(
           id: 'shelfLifeDays',
           name: 'Shelf life (days)',
+          shortName: 'Shelf life',
           caseId: 'case_2',
           range: CaseMathRange(45, 360),
           growthRange: CaseMathRange(0.98, 1.05),
