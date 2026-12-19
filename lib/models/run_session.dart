@@ -97,6 +97,9 @@ class RunSession {
   final List<TrackPoint> points;
   String? workoutSessionId;
 
+  /// Route card this run was started from, to draw as a ghost and count.
+  String? targetRouteCardId;
+
   RunSession({
     required this.id,
     required this.startedAt,
@@ -113,6 +116,7 @@ class RunSession {
     this.gpsDistanceMeters = 0,
     List<TrackPoint>? points,
     this.workoutSessionId,
+    this.targetRouteCardId,
   }) : points = points ?? <TrackPoint>[];
 
   bool get isOpen => status == 'active' || status == 'paused';
@@ -372,6 +376,7 @@ class RunSession {
     'gpsDistanceMeters': gpsDistanceMeters,
     'points': points.map((point) => point.toMap()).toList(),
     'workoutSessionId': workoutSessionId,
+    'targetRouteCardId': targetRouteCardId,
   };
 
   factory RunSession.fromMap(Map raw) {
@@ -403,6 +408,7 @@ class RunSession {
       gpsDistanceMeters: (raw['gpsDistanceMeters'] as num?)?.toDouble() ?? 0,
       points: points,
       workoutSessionId: raw['workoutSessionId'] as String?,
+      targetRouteCardId: raw['targetRouteCardId'] as String?,
     );
   }
 }

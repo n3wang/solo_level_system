@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:solo_level_system/models/run_session.dart';
 import 'package:solo_level_system/utils/run_platform.dart';

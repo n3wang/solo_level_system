@@ -73,7 +73,10 @@ class RunSessionStore {
     });
   }
 
-  Future<RunSession> start({int? startedElapsedRealtimeMs}) {
+  Future<RunSession> start({
+    int? startedElapsedRealtimeMs,
+    String? targetRouteCardId,
+  }) {
     return _enqueue(() async {
       final now = DateTime.now();
       final session = RunSession(
@@ -81,6 +84,7 @@ class RunSessionStore {
         startedAt: now,
         lastAliveAt: now,
         startedElapsedRealtimeMs: startedElapsedRealtimeMs,
+        targetRouteCardId: targetRouteCardId,
       );
       final box = await _sessions();
       await box.put(session.id, session.toMap());
@@ -148,10 +152,7 @@ class RunSessionStore {
 
   /// Merges [data] into a history row's `additionalData` (place name,
   /// parks, map snapshot). Written once, read by lists without any map API.
-  Future<void> updateHistoryData(
-    String workoutId,
-    Map<String, dynamic> data,
-  ) {
+  Future<void> updateHistoryData(String workoutId, Map<String, dynamic> data) {
     return _enqueue(() async {
       final history = await _history();
       final workout = history.get(workoutId);

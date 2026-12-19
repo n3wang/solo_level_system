@@ -1,22 +1,27 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
+import 'package:solo_level_system/models/card_model.dart';
 import 'package:solo_level_system/models/run_session.dart';
-import 'package:solo_level_system/utils/chrono_atlas_map_config.dart';
+import 'package:solo_level_system/utils/park_store.dart';
+import 'package:solo_level_system/utils/route_card_service.dart';
+import 'package:solo_level_system/utils/route_geometry.dart';
 import 'package:solo_level_system/utils/run_platform.dart';
-import 'package:solo_level_system/utils/run_sensors.dart';
 import 'package:solo_level_system/utils/run_session_keeper.dart';
 import 'package:solo_level_system/utils/run_session_store.dart';
-import 'package:solo_level_system/widgets/common/button_components.dart';
-import 'package:syncfusion_flutter_maps/maps.dart';
+import 'package:solo_level_system/widgets/run/route_thumbnail.dart';
+import 'package:solo_level_system/widgets/run/run_route_map.dart';
+import 'package:solo_level_system/widgets/run/run_summary_view.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:solo_level_system/utils/ui_hints.dart';
 import 'package:solo_level_system/widgets/common/gesture_hint.dart';
 
 class RunSessionScreen extends StatefulWidget {
-  const RunSessionScreen({super.key});
+  /// Route card to follow. Saved on the run so it survives leaving the screen.
+  final CardModel? targetRoute;
+
+  const RunSessionScreen({super.key, this.targetRoute});
 
   @override
   State<RunSessionScreen> createState() => _RunSessionScreenState();
@@ -24,16 +29,25 @@ class RunSessionScreen extends StatefulWidget {
 
 class _RunSessionScreenState extends State<RunSessionScreen> {
   final _store = RunSessionStore.instance;
-  final _sensors = RunSensors();
+  final _keeper = RunSessionKeeper.instance;
   RunSession? _session;
   bool _loading = true;
   bool _busy = false;
+
+  /// True when the summary belongs to a run that just ended here (records
+  /// parks and route runs once).
+  bool _freshSummary = false;
   Timer? _tick;
 
   @override
   void initState() {
     super.initState();
+    _keeper.revision.addListener(_onSensor);
     _load();
+  }
+
+  void _onSensor() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _load() async {
@@ -54,10 +68,11 @@ class _RunSessionScreenState extends State<RunSessionScreen> {
         endedAt: session.lastAliveAt,
         status: 'interrupted',
       );
-      await RunSessionKeeper.instance.stopTracking();
+      await _keeper.stopTracking();
       if (!mounted) return;
       setState(() {
         _session = finished;
+        _freshSummary = true;
         _loading = false;
       });
       return;
@@ -74,6 +89,7 @@ class _RunSessionScreenState extends State<RunSessionScreen> {
         if (!mounted) return;
         setState(() {
           _session = finished;
+          _freshSummary = true;
           _loading = false;
         });
         return;
@@ -88,30 +104,19 @@ class _RunSessionScreenState extends State<RunSessionScreen> {
         return;
       }
     }
-    RunSessionKeeper.instance.track(session);
-    _session = session;
-    await _sensors.start(onPoint: _onPoint, onSteps: _onSteps);
-    await _enableWakelock(session.status == 'active');
+    // The keeper may already hold this run (screen reopened mid-run): keep
+    // its in-memory copy, which has the latest points.
+    final live = _keeper.session?.id == session.id ? _keeper.session! : session;
+    _keeper.track(live);
+    _session = live;
+    await _keeper.startSensors();
+    await _enableWakelock(live.status == 'active');
     _ensureTick();
     if (!mounted) return;
     setState(() {
-      _session = session;
+      _session = live;
       _loading = false;
     });
-  }
-
-  void _onPoint(TrackPoint point) {
-    final session = _session;
-    if (session == null || session.status != 'active') return;
-    session.addTrackPoint(point);
-    if (mounted) setState(() {});
-  }
-
-  void _onSteps(int cumulative) {
-    final session = _session;
-    if (session == null || session.status != 'active') return;
-    session.applyStepCounter(cumulative);
-    if (mounted) setState(() {});
   }
 
   void _ensureTick() {
@@ -168,10 +173,13 @@ class _RunSessionScreenState extends State<RunSessionScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     final mono = await RunPlatform.monotonicMillis();
-    final session = await _store.start(startedElapsedRealtimeMs: mono);
-    RunSessionKeeper.instance.track(session);
+    final session = await _store.start(
+      startedElapsedRealtimeMs: mono,
+      targetRouteCardId: widget.targetRoute?.id,
+    );
+    _keeper.track(session);
     _session = session;
-    await _sensors.start(onPoint: _onPoint, onSteps: _onSteps);
+    await _keeper.startSensors();
     await _enableWakelock(true);
     _ensureTick();
     if (!mounted) return;
@@ -186,14 +194,14 @@ class _RunSessionScreenState extends State<RunSessionScreen> {
     if (session == null || _busy) return;
     final now = DateTime.now();
     if (session.status == 'active') {
-      session.beginPause(now, latestStepReading: _sensors.latestSteps);
+      session.beginPause(now, latestStepReading: _keeper.latestSteps);
       await _enableWakelock(false);
     } else {
-      session.endPause(now, latestStepReading: _sensors.latestSteps);
+      session.endPause(now, latestStepReading: _keeper.latestSteps);
       await _enableWakelock(true);
     }
     await _store.save(session);
-    await RunSessionKeeper.instance.flush();
+    await _keeper.flush();
     if (mounted) setState(() {});
   }
 
@@ -226,13 +234,13 @@ class _RunSessionScreenState extends State<RunSessionScreen> {
       endedAt: DateTime.now(),
       status: 'completed',
     );
-    await _sensors.stop();
-    await RunSessionKeeper.instance.stopTracking();
+    await _keeper.stopTracking();
     await _enableWakelock(false);
     _tick?.cancel();
     if (!mounted) return;
     setState(() {
       _session = finished;
+      _freshSummary = true;
       _busy = false;
     });
   }
@@ -240,8 +248,9 @@ class _RunSessionScreenState extends State<RunSessionScreen> {
   @override
   void dispose() {
     _tick?.cancel();
-    _sensors.stop();
-    RunSessionKeeper.instance.flush();
+    _keeper.revision.removeListener(_onSensor);
+    // Sensors stay with the keeper so an open run keeps recording.
+    _keeper.flush();
     _enableWakelock(false);
     super.dispose();
   }
@@ -250,14 +259,25 @@ class _RunSessionScreenState extends State<RunSessionScreen> {
   Widget build(BuildContext context) {
     final session = _session;
     final finished = session != null && !session.isOpen;
+    if (finished) {
+      return Scaffold(
+        body: RunSummaryView(
+          session: session,
+          fresh: _freshSummary,
+          onDone: () => Navigator.pop(context),
+        ),
+      );
+    }
     return Scaffold(
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
-            : finished
-            ? _Summary(session: session)
             : session == null
-            ? _ReadyPane(busy: _busy, onStart: _start)
+            ? _ReadyPane(
+                busy: _busy,
+                onStart: _start,
+                targetRoute: widget.targetRoute,
+              )
             : _LivePane(
                 session: session,
                 busy: _busy,
@@ -274,8 +294,13 @@ enum _Recovery { stillRunning, stopped, discard }
 class _ReadyPane extends StatelessWidget {
   final bool busy;
   final VoidCallback onStart;
+  final CardModel? targetRoute;
 
-  const _ReadyPane({required this.busy, required this.onStart});
+  const _ReadyPane({
+    required this.busy,
+    required this.onStart,
+    this.targetRoute,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -307,11 +332,20 @@ class _ReadyPane extends StatelessWidget {
                     onStart();
                   },
             behavior: HitTestBehavior.opaque,
-            child: const _RunStage(
+            child: _RunStage(
               elapsed: '00:00',
               hint: 'Tap to start',
               hintKey: UiHints.runTapStart,
               filledBars: 0,
+              title: targetRoute?.title ?? 'Run',
+              preview: targetRoute == null
+                  ? null
+                  : RouteThumbnail(
+                      segments: RouteCardService.segmentsOf(targetRoute!),
+                      color: kRunRouteColor,
+                      strokeWidth: 4,
+                      padding: const EdgeInsets.all(24),
+                    ),
             ),
           ),
         ),
@@ -342,20 +376,67 @@ class _LivePane extends StatelessWidget {
     required this.onStop,
   });
 
+  List<List<GeoPoint>> _segments() {
+    final segments = RunSession.segmentsOf(
+      session.points,
+    ).map((s) => s.map((p) => GeoPoint(p.lat, p.lng)).toList()).toList();
+    if (segments.isEmpty && session.points.isNotEmpty) {
+      final p = session.points.last;
+      return [
+        [GeoPoint(p.lat, p.lng)],
+      ];
+    }
+    return segments;
+  }
+
+  List<List<GeoPoint>> _ghost() {
+    final id = session.targetRouteCardId;
+    if (id == null) return const [];
+    for (final card in RouteCardService.routeCardsSync()) {
+      if (card.id == id) return RouteCardService.segmentsOf(card);
+    }
+    return const [];
+  }
+
+  /// Parks already cached near the runner. Never fetches during a run.
+  List<ParkOverlay> _parks(List<List<GeoPoint>> segments) {
+    final all = segments.expand((s) => s);
+    final b = GeoBounds.of(all);
+    if (b == null) return const [];
+    const pad = 0.01;
+    final area = GeoBounds(
+      b.south - pad,
+      b.west - pad,
+      b.north + pad,
+      b.east + pad,
+    );
+    return [
+      for (final park in ParkStore.instance.cachedParksFor(area))
+        ParkOverlay(
+          park: park,
+          captured: ParkStore.instance.capture(park.osmId) != null,
+          cells: ParkStore.instance.capture(park.osmId)?.cells ?? const {},
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final elapsedDuration = session.elapsedAt(DateTime.now());
+    final now = DateTime.now();
+    final elapsedDuration = session.elapsedAt(now);
     final elapsed = RunSession.formatClock(elapsedDuration);
     final paused = session.status == 'paused';
-    final seconds = elapsedDuration.inSeconds;
-    final filledBars = ((seconds % 60) ~/ 10).clamp(0, 5);
     final distance = session.distanceLabel;
+    final pace = session.avgPaceLabelAt(now);
     final steps = session.steps;
+    final segments = _segments();
+    final ghost = _ghost();
+    final accent = Theme.of(context).primaryColor;
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -368,65 +449,157 @@ class _LivePane extends StatelessWidget {
               else
                 const SizedBox(width: 80),
               Text(
-                _topClock(seconds),
-                style: const TextStyle(
-                  fontSize: 18,
+                paused ? 'Paused' : 'Recording',
+                style: TextStyle(
                   fontWeight: FontWeight.bold,
+                  color: paused ? AppColorPalette.textSecondary : accent,
                 ),
               ),
             ],
           ),
         ),
         Expanded(
-          child: GestureDetector(
-            onTap: busy
-                ? null
-                : () {
-                    UiHints.markSeen(UiHints.runTapPause);
-                    onPause();
-                  },
-            behavior: HitTestBehavior.opaque,
-            child: _RunStage(
-              elapsed: elapsed,
-              hint: paused ? 'Tap to Resume' : 'Tap to Pause',
-              hintKey: UiHints.runTapPause,
-              filledBars: filledBars,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: segments.isEmpty && ghost.isEmpty
+                  ? Container(
+                      color: AppColorPalette.white,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.directions_run,
+                            size: 96,
+                            color: AppColorPalette.color2,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            RunPlatform.isMobile
+                                ? 'Acquiring GPS…'
+                                : 'GPS is only recorded on a phone.',
+                            style: TextStyle(
+                              color: AppColorPalette.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : RunRouteMap(
+                      live: true,
+                      segments: segments,
+                      ghost: ghost,
+                      parks: _parks(segments),
+                    ),
             ),
           ),
         ),
-        if (paused)
-          _RunExtras(
-            caption: 'Exit leaves this run paused. End run saves it.',
-            slots: [
-              _RunSlot(icon: Icons.timer, label: 'Time', value: elapsed),
-              _RunSlot(
-                icon: Icons.directions_walk,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Text(
+            elapsed,
+            style: TextStyle(
+              fontSize: 52,
+              fontWeight: FontWeight.bold,
+              color: accent,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              _LiveStat(label: 'Distance', value: distance ?? '—'),
+              _LiveStat(label: 'Avg Pace', value: pace ?? '—'),
+              _LiveStat(
                 label: 'Steps',
                 value: steps != null && steps > 0 ? '$steps' : '—',
               ),
-              _RunSlot(
-                icon: Icons.straighten,
-                label: 'Distance',
-                value: distance ?? '—',
-              ),
             ],
-            action: TextButton.icon(
-              onPressed: busy ? null : onStop,
-              icon: const Icon(Icons.stop),
-              label: const Text('End run'),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                  onPressed: busy
+                      ? null
+                      : () {
+                          UiHints.markSeen(UiHints.runTapPause);
+                          onPause();
+                        },
+                  icon: Icon(paused ? Icons.play_arrow : Icons.pause),
+                  label: Text(paused ? 'Resume' : 'Pause'),
+                ),
+              ),
+              if (paused) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    onPressed: busy ? null : onStop,
+                    icon: const Icon(Icons.stop),
+                    label: const Text('End run'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (paused)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Exit leaves this run paused. End run saves it.',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColorPalette.textSecondary,
+              ),
             ),
           ),
       ],
     );
   }
+}
 
-  String _topClock(int seconds) {
-    final minutes = seconds ~/ 60;
-    final secs = seconds % 60;
-    if (minutes > 0) {
-      return '$minutes:${secs.toString().padLeft(2, '0')}';
-    }
-    return '0:${secs.toString().padLeft(2, '0')}';
+class _LiveStat extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _LiveStat({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColorPalette.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -435,12 +608,16 @@ class _RunStage extends StatelessWidget {
   final String hint;
   final String hintKey;
   final int filledBars;
+  final String title;
+  final Widget? preview;
 
   const _RunStage({
     required this.elapsed,
     required this.hint,
     required this.hintKey,
     required this.filledBars,
+    this.title = 'Run',
+    this.preview,
   });
 
   @override
@@ -466,20 +643,22 @@ class _RunStage extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                       color: AppColorPalette.white,
                     ),
-                    child: Icon(
-                      Icons.directions_run,
-                      size: size * 0.45,
-                      color: AppColorPalette.color2,
-                    ),
+                    child:
+                        preview ??
+                        Icon(
+                          Icons.directions_run,
+                          size: size * 0.45,
+                          color: AppColorPalette.color2,
+                        ),
                   ),
                 );
               },
             ),
           ),
           const SizedBox(height: 24),
-          const Text(
-            'Run',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
@@ -525,21 +704,15 @@ class _RunStage extends StatelessWidget {
 class _RunSlot {
   final IconData icon;
   final String label;
-  final String? value;
 
-  const _RunSlot({required this.icon, required this.label, this.value});
+  const _RunSlot({required this.icon, required this.label});
 }
 
 class _RunExtras extends StatelessWidget {
   final String caption;
   final List<_RunSlot> slots;
-  final Widget? action;
 
-  const _RunExtras({
-    required this.caption,
-    required this.slots,
-    this.action,
-  });
+  const _RunExtras({required this.caption, required this.slots});
 
   @override
   Widget build(BuildContext context) {
@@ -548,8 +721,6 @@ class _RunExtras extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (action != null)
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [action!]),
           Text(
             'This run',
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -569,7 +740,9 @@ class _RunExtras extends StatelessWidget {
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(8),
                               color: AppColorPalette.white,
-                              border: Border.all(color: AppColorPalette.grey300),
+                              border: Border.all(
+                                color: AppColorPalette.grey300,
+                              ),
                             ),
                             child: Icon(
                               slot.icon,
@@ -584,14 +757,6 @@ class _RunExtras extends StatelessWidget {
                           style: const TextStyle(fontSize: 10),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                        ),
-                        Text(
-                          slot.value ?? '',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: AppColorPalette.textSecondary,
-                          ),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -610,224 +775,6 @@ class _RunExtras extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _Summary extends StatelessWidget {
-  final RunSession session;
-
-  const _Summary({required this.session});
-
-  @override
-  Widget build(BuildContext context) {
-    final ended = session.endedAt ?? session.lastAliveAt;
-    final elapsed = RunSession.formatClock(session.elapsedAt(ended));
-    final segments = RunSession.segmentsOf(session.points);
-    final interrupted = session.status == 'interrupted';
-
-    final accent = Theme.of(context).primaryColor;
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        const Text(
-          'Run',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          elapsed,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 48,
-            fontWeight: FontWeight.bold,
-            color: accent,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          interrupted
-              ? 'Saved through the last check-in, before the phone restarted.'
-              : 'Saved on this phone.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AppColorPalette.textSecondary),
-        ),
-        const SizedBox(height: 24),
-        _StatRow(label: 'Time', value: elapsed),
-        if (session.distanceLabel != null)
-          _StatRow(label: 'Distance', value: session.distanceLabel!),
-        if (session.steps != null && session.steps! > 0)
-          _StatRow(label: 'Steps', value: '${session.steps}'),
-        if (segments.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          Text('Route', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 160,
-            child: CustomPaint(
-              painter: _RoutePainter(
-                segments: segments,
-                color: AppColorPalette.color2,
-              ),
-              child: const SizedBox.expand(),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text('Map', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Text(
-            'Street tiles load when this phone is online.',
-            style: TextStyle(
-              color: AppColorPalette.textSecondary,
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(height: 220, child: _StreetMap(segments: segments)),
-        ],
-        const SizedBox(height: 24),
-        PrimaryActionButton(
-          text: 'Done',
-          onPressed: () => Navigator.pop(context),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _StatRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: TextStyle(color: AppColorPalette.textSecondary)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
-        ],
-      ),
-    );
-  }
-}
-
-class _RoutePainter extends CustomPainter {
-  final List<List<TrackPoint>> segments;
-  final Color color;
-
-  _RoutePainter({required this.segments, required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    var minLat = segments.first.first.lat;
-    var maxLat = minLat;
-    var minLng = segments.first.first.lng;
-    var maxLng = minLng;
-    for (final segment in segments) {
-      for (final point in segment) {
-        minLat = math.min(minLat, point.lat);
-        maxLat = math.max(maxLat, point.lat);
-        minLng = math.min(minLng, point.lng);
-        maxLng = math.max(maxLng, point.lng);
-      }
-    }
-    final latSpan = math.max(maxLat - minLat, 0.0001);
-    final lngSpan = math.max(maxLng - minLng, 0.0001);
-    const pad = 12.0;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    for (final segment in segments) {
-      final path = Path();
-      for (var i = 0; i < segment.length; i++) {
-        final point = segment[i];
-        final x =
-            pad + ((point.lng - minLng) / lngSpan) * (size.width - pad * 2);
-        final y =
-            pad + ((maxLat - point.lat) / latSpan) * (size.height - pad * 2);
-        if (i == 0) {
-          path.moveTo(x, y);
-        } else {
-          path.lineTo(x, y);
-        }
-      }
-      canvas.drawPath(path, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _RoutePainter oldDelegate) =>
-      oldDelegate.segments != segments || oldDelegate.color != color;
-}
-
-class _StreetMap extends StatelessWidget {
-  final List<List<TrackPoint>> segments;
-
-  const _StreetMap({required this.segments});
-
-  @override
-  Widget build(BuildContext context) {
-    final points = segments.expand((segment) => segment).toList();
-    var minLat = points.first.lat;
-    var maxLat = minLat;
-    var minLng = points.first.lng;
-    var maxLng = minLng;
-    for (final point in points) {
-      minLat = math.min(minLat, point.lat);
-      maxLat = math.max(maxLat, point.lat);
-      minLng = math.min(minLng, point.lng);
-      maxLng = math.max(maxLng, point.lng);
-    }
-    final span = math.max(maxLat - minLat, maxLng - minLng);
-    final zoom = span < 0.005
-        ? 15
-        : span < 0.02
-        ? 14
-        : span < 0.05
-        ? 13
-        : span < 0.2
-        ? 11
-        : span < 1
-        ? 9
-        : 6;
-    final center = MapLatLng((minLat + maxLat) / 2, (minLng + maxLng) / 2);
-    final polylines = segments
-        .map(
-          (segment) => MapPolyline(
-            points: segment
-                .map((point) => MapLatLng(point.lat, point.lng))
-                .toList(),
-            color: AppColorPalette.color2,
-            width: 4,
-          ),
-        )
-        .toSet();
-
-    return SfMaps(
-      layers: [
-        MapTileLayer(
-          urlTemplate: ChronoAtlasMapConfig.tileUrlTemplate,
-          initialFocalLatLng: center,
-          initialZoomLevel: zoom,
-          zoomPanBehavior: MapZoomPanBehavior(
-            zoomLevel: zoom.toDouble(),
-            focalLatLng: center,
-            showToolbar: false,
-          ),
-          sublayers: [MapPolylineLayer(polylines: polylines)],
-        ),
-      ],
     );
   }
 }

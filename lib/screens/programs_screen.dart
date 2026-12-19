@@ -15,6 +15,11 @@ import 'package:solo_level_system/screens/program_running_screen.dart';
 import 'package:solo_level_system/screens/manage_programs_screen.dart';
 import 'package:solo_level_system/screens/run_session_screen.dart';
 import 'package:solo_level_system/utils/run_session_store.dart';
+import 'package:solo_level_system/models/card_model.dart';
+import 'package:solo_level_system/utils/route_card_service.dart';
+import 'package:solo_level_system/utils/run_insights_service.dart';
+import 'package:solo_level_system/widgets/run/route_thumbnail.dart';
+import 'package:solo_level_system/widgets/run/run_route_map.dart';
 
 class ProgramsScreen extends StatefulWidget {
   const ProgramsScreen({super.key});
@@ -42,6 +47,11 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
         RunSessionStore.sessionsHistoryBoxName,
       );
     }
+    if (!Hive.isBoxOpen(RouteCardService.boxName)) {
+      await Hive.openBox<CardModel>(RouteCardService.boxName);
+    }
+    // Park lookups that failed offline are retried once per visit.
+    unawaited(RunInsightsService.retryPending());
     if (!mounted) return;
     setState(() {});
     _runTick = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -174,6 +184,17 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
   }
 
   Widget _buildRunCard() {
+    if (!Hive.isBoxOpen(RouteCardService.boxName)) return _buildRunCardBody();
+    return ValueListenableBuilder(
+      valueListenable: Hive.box<CardModel>(
+        RouteCardService.boxName,
+      ).listenable(),
+      builder: (context, _, _) => _buildRunCardBody(),
+    );
+  }
+
+  Widget _buildRunCardBody() {
+    final routes = RouteCardService.routeCardsSync();
     final performed = _completedRunCount();
     final session = Hive.isBoxOpen(RunSessionStore.sessionsBoxName)
         ? RunSessionStore.instance.readActiveSync()
@@ -238,11 +259,7 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Icon(
-                      Icons.repeat,
-                      size: 12,
-                      color: AppColorPalette.color2,
-                    ),
+                    Icon(Icons.repeat, size: 12, color: AppColorPalette.color2),
                     const SizedBox(width: 4),
                     Text(
                       'Performed: $performed',
@@ -251,6 +268,22 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
                         color: AppColorPalette.color2,
                       ),
                     ),
+                    if (routes.isNotEmpty) ...[
+                      const SizedBox(width: 12),
+                      Icon(
+                        Icons.route,
+                        size: 12,
+                        color: AppColorPalette.color2,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Routes: ${routes.length}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColorPalette.color2,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -258,6 +291,18 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
               _buildExerciseImageGrid(
                 const [],
                 leadingIcon: Icons.directions_run,
+                cellBuilder: (index) {
+                  // Cell 0 is the run icon; saved park routes follow.
+                  final routeIndex = index - 1;
+                  if (routeIndex < 0 || routeIndex >= routes.length) {
+                    return null;
+                  }
+                  return _RouteTile(
+                    card: routes[routeIndex],
+                    onTap: () => _openRun(target: routes[routeIndex]),
+                    onLongPress: () => _showRouteCard(routes[routeIndex]),
+                  );
+                },
               ),
             ],
           ),
@@ -276,12 +321,86 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
         .length;
   }
 
-  Future<void> _openRun() async {
+  Future<void> _openRun({CardModel? target}) async {
+    final open = Hive.isBoxOpen(RunSessionStore.sessionsBoxName)
+        ? RunSessionStore.instance.readActiveSync()
+        : null;
+    // A run already in progress keeps its own route; reopen it instead.
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const RunSessionScreen()),
+      MaterialPageRoute(
+        builder: (_) =>
+            RunSessionScreen(targetRoute: open == null ? target : null),
+      ),
     );
     if (mounted) setState(() {});
+  }
+
+  Future<void> _showRouteCard(CardModel card) async {
+    final best = RouteCardService.bestSecondsOf(card);
+    final pace = card.metadata['bestPaceSecPerKm'];
+    final remove = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                card.title,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${card.metadata['parkName'] ?? ''} · '
+                '${RunSession.formatMeters(RouteCardService.distanceOf(card))}',
+                style: TextStyle(color: AppColorPalette.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 160,
+                child: RouteThumbnail(
+                  segments: RouteCardService.segmentsOf(card),
+                  color: kRunRouteColor,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text('Runs: ${RouteCardService.runCountOf(card)}'),
+              if (best != null)
+                Text(
+                  'Best: ${RunSession.formatClock(Duration(seconds: best))}'
+                  '${pace is num ? ' (${RunSession.formatPace(pace.toDouble())})' : ''}',
+                ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: () => Navigator.pop(context, true),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Remove route'),
+                  ),
+                  const Spacer(),
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context, false);
+                      _openRun(target: card);
+                    },
+                    icon: const Icon(Icons.play_arrow),
+                    label: const Text('Run it'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (remove == true) await card.delete();
   }
 
   Widget _buildProgramCard(TimedWorkoutModel program) {
@@ -407,6 +526,7 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
   Widget _buildExerciseImageGrid(
     List<String?> exerciseImages, {
     IconData? leadingIcon,
+    Widget? Function(int index)? cellBuilder,
   }) {
     const cols = 4;
     const rows = 4;
@@ -433,12 +553,14 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
                         SizedBox(
                           width: cellSize,
                           height: cellSize,
-                          child: _buildGridCell(
-                            exerciseImages.length > row * cols + col
-                                ? exerciseImages[row * cols + col]
-                                : null,
-                            icon: row == 0 && col == 0 ? leadingIcon : null,
-                          ),
+                          child:
+                              cellBuilder?.call(row * cols + col) ??
+                              _buildGridCell(
+                                exerciseImages.length > row * cols + col
+                                    ? exerciseImages[row * cols + col]
+                                    : null,
+                                icon: row == 0 && col == 0 ? leadingIcon : null,
+                              ),
                         ),
                       ],
                     ],
@@ -502,6 +624,85 @@ class _ProgramsScreenState extends State<ProgramsScreen> {
       }
     }
     return images;
+  }
+}
+
+/// A saved park route in the Run card's square grid. Drawn locally from the
+/// stored polyline: no map tiles, no API calls.
+class _RouteTile extends StatelessWidget {
+  final CardModel card;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  const _RouteTile({
+    required this.card,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final runs = RouteCardService.runCountOf(card);
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Tooltip(
+        message: card.title,
+        child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFFE8F0E3),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              RouteThumbnail(
+                segments: RouteCardService.segmentsOf(card),
+                color: kRunRouteColor,
+                strokeWidth: 2,
+                padding: const EdgeInsets.fromLTRB(6, 6, 6, 16),
+                showEnds: false,
+              ),
+              Positioned(
+                left: 4,
+                right: 4,
+                bottom: 2,
+                child: Text(
+                  RunSession.formatMeters(RouteCardService.distanceOf(card)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (runs > 1)
+                Positioned(
+                  right: 3,
+                  top: 3,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: kRunRouteColor,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '×$runs',
+                      style: const TextStyle(
+                        fontSize: 8,
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

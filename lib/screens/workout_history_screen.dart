@@ -1,5 +1,6 @@
 // lib/screens/workout_history_screen.dart
 import 'package:flutter/material.dart';
+import 'package:solo_level_system/screens/run_detail_screen.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:solo_level_system/models/run_session.dart';
@@ -407,7 +408,12 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
     final source = session.additionalData['distanceSource'];
     if (distance is num && distance > 0) {
       final text = RunSession.formatMeters(distance.toDouble());
-      return source == 'steps' ? '$text est.' : text;
+      if (source == 'steps') return '$text est.';
+      final pace = session.additionalData['avgPaceSecPerKm'];
+      if (pace is num && pace > 0) {
+        return '$text · ${RunSession.formatPace(pace.toDouble())}';
+      }
+      return text;
     }
     final steps = session.additionalData['steps'];
     if (steps is num && steps > 0) return '$steps';
@@ -426,6 +432,13 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
   }
 
   void _viewSessionDetails(WorkoutSessionModel session) {
+    if (session.additionalData['kind'] == 'run') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => RunDetailScreen(workout: session)),
+      );
+      return;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

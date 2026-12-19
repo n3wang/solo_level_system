@@ -92,18 +92,20 @@ class RunSensors {
           permission == LocationPermission.deniedForever) {
         return;
       }
-      _gps = Geolocator.getPositionStream(locationSettings: _settings())
-          .listen((position) {
-            onPoint(
-              TrackPoint(
-                at: position.timestamp,
-                lat: position.latitude,
-                lng: position.longitude,
-                accuracyMeters: position.accuracy,
-                altitude: position.altitude,
-              ),
-            );
-          }, onError: (_) {});
+      _gps = Geolocator.getPositionStream(locationSettings: _settings()).listen(
+        (position) {
+          onPoint(
+            TrackPoint(
+              at: position.timestamp,
+              lat: position.latitude,
+              lng: position.longitude,
+              accuracyMeters: position.accuracy,
+              altitude: position.altitude,
+            ),
+          );
+        },
+        onError: (_) {},
+      );
     } catch (_) {}
   }
 }

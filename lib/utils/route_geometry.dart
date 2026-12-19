@@ -75,7 +75,10 @@ class RouteGeometry {
     final dLng = (b.lng - a.lng) * math.pi / 180;
     final h =
         math.sin(dPhi / 2) * math.sin(dPhi / 2) +
-        math.cos(phi1) * math.cos(phi2) * math.sin(dLng / 2) * math.sin(dLng / 2);
+        math.cos(phi1) *
+            math.cos(phi2) *
+            math.sin(dLng / 2) *
+            math.sin(dLng / 2);
     return 2 * _earthRadius * math.asin(math.min(1.0, math.sqrt(h)));
   }
 
@@ -207,8 +210,7 @@ class RouteGeometry {
     for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       final a = ring[i], b = ring[j];
       if ((a.lat > p.lat) != (b.lat > p.lat) &&
-          p.lng <
-              (b.lng - a.lng) * (p.lat - a.lat) / (b.lat - a.lat) + a.lng) {
+          p.lng < (b.lng - a.lng) * (p.lat - a.lat) / (b.lat - a.lat) + a.lng) {
         inside = !inside;
       }
     }
@@ -237,17 +239,22 @@ class RouteGeometry {
     return sum.abs() / 2;
   }
 
-  /// Key of the ~[cellMeters] grid cell holding [p]. Stable across runs.
+  /// Key of the ~[cellMeters] grid cell holding [p]. Stable across runs:
+  /// the column width comes from the row's latitude, not the point's, so
+  /// every point in a row uses the same grid.
   static String cellKey(GeoPoint p, {double cellMeters = 25}) {
     final latStep = cellMeters / 111320.0;
-    final lngStep =
-        cellMeters / (111320.0 * math.cos(p.lat * math.pi / 180)).abs();
     final row = (p.lat / latStep).floor();
-    final col = (p.lng / lngStep).floor();
+    final col = (p.lng / _lngStep(row, latStep, cellMeters)).floor();
     return '$row:$col';
   }
 
-  /// South-west corner and size of the cell [key], for drawing.
+  static double _lngStep(int row, double latStep, double cellMeters) {
+    final rowLat = row * latStep;
+    return cellMeters / (111320.0 * math.cos(rowLat * math.pi / 180)).abs();
+  }
+
+  /// Corners of the cell [key], for drawing.
   static List<GeoPoint> cellRing(String key, {double cellMeters = 25}) {
     final parts = key.split(':');
     final row = int.parse(parts[0]);
@@ -255,8 +262,7 @@ class RouteGeometry {
     final latStep = cellMeters / 111320.0;
     final south = row * latStep;
     final north = south + latStep;
-    final lngStep =
-        cellMeters / (111320.0 * math.cos(south * math.pi / 180)).abs();
+    final lngStep = _lngStep(row, latStep, cellMeters);
     final west = col * lngStep;
     final east = west + lngStep;
     return [
@@ -276,9 +282,12 @@ class RouteGeometry {
       final d = distanceMeters(a, b);
       final n = (d / stepM).floor();
       for (var k = 1; k <= n; k++) {
+        // Stop short of b so the endpoint is not doubled.
+        if (d - k * stepM < 0.5) break;
         final t = k * stepM / d;
-        if (t >= 1) break;
-        out.add(GeoPoint(a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t));
+        out.add(
+          GeoPoint(a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t),
+        );
       }
       out.add(b);
     }
