@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:solo_level_system/config/app_environment.dart';
+import 'package:solo_level_system/constants/collectible_card_layout.dart';
+import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/models/card_model.dart';
 import 'package:solo_level_system/utils/card_repository.dart';
 
@@ -129,4 +131,65 @@ List<String> collectibleDescriptionParagraphs(String raw) {
       .map((part) => part.trim())
       .where((part) => part.isNotEmpty)
       .toList();
+}
+
+/// Card mastery (0–5 hearts), earned by collecting copies of the same card:
+/// 1, 2, 4, 8 and 16 copies. Locked cards have none.
+int collectibleMasteryHearts(CatalogCard card) {
+  if (!card.isAcquired) return 0;
+  final copies = card.acquisitionCount < 1 ? 1 : card.acquisitionCount;
+  var hearts = 0;
+  for (final threshold in kMasteryCopyThresholds) {
+    if (copies >= threshold) hearts++;
+  }
+  return hearts;
+}
+
+/// Copies needed for each mastery heart.
+const List<int> kMasteryCopyThresholds = [1, 2, 4, 8, 16];
+
+/// Divider line between a card's picture and its nameplate, coloured by
+/// card type from the active [AppColorPalette] (5 colours, so related types
+/// share one). Dimmed while the card is locked.
+Color collectibleTypeAccent(CatalogCard card) {
+  final Color color;
+  switch (card.type) {
+    case CardType.music:
+      color = AppColorPalette.color5;
+    case CardType.room:
+    case CardType.option:
+      color = AppColorPalette.color3;
+    case CardType.exercise:
+      color = AppColorPalette.color1;
+    case CardType.reward:
+      color = AppColorPalette.color4;
+    case CardType.collection:
+    case CardType.phy:
+      color = AppColorPalette.color2;
+  }
+  return card.isAcquired ? color : color.withValues(alpha: 0.45);
+}
+
+/// True when the card has a bitmap picture (photo, cover, scan, sprite)
+/// rather than only a type icon.
+bool collectibleHasPicture(CatalogCard card, {String? overrideLocalImagePath}) {
+  final local = overrideLocalImagePath ?? card.localImagePath;
+  return (local != null && local.isNotEmpty) ||
+      (card.imageAsset != null && card.imageAsset!.isNotEmpty) ||
+      (card.imageIndex != null && card.imageIndex! > 0);
+}
+
+/// Catalog icon sprites (drawn on white) are shown whole; photos, covers and
+/// scans crop to fill the picture area from the top.
+BoxFit collectiblePictureFit(
+  CatalogCard card, {
+  String? overrideLocalImagePath,
+}) {
+  final local = overrideLocalImagePath ?? card.localImagePath;
+  final hasLocal = local != null && local.isNotEmpty;
+  return !hasLocal &&
+          (CollectibleCardLayout.isIconAsset(card.imageAsset) ||
+              (card.imageIndex != null && card.imageIndex! > 0))
+      ? BoxFit.contain
+      : BoxFit.cover;
 }

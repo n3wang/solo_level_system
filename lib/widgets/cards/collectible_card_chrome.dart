@@ -45,6 +45,123 @@ class CollectibleCardTitlePill extends StatelessWidget {
   }
 }
 
+/// Black nameplate along the bottom of every card (tile and detail): a thin
+/// type-coloured divider line on top, the title in small white type, then the
+/// mastery hearts. Fills the height its parent gives it.
+class CollectibleCardNameplate extends StatelessWidget {
+  final CatalogCard card;
+  final double titleSize;
+  final double heartSize;
+  final double accentWidth;
+  final EdgeInsetsGeometry padding;
+  final int titleMaxLines;
+
+  /// Extra lines under the hearts (detail facts, program duration).
+  final List<Widget> footer;
+
+  /// Follow the system font size. Off on grid tiles: the plate is a fixed
+  /// share of a ~80px card, so scaled text would not fit.
+  final bool scaleText;
+
+  const CollectibleCardNameplate({
+    super.key,
+    required this.card,
+    this.titleSize = CollectibleCardLayout.tileTitleFontSize,
+    this.heartSize = CollectibleCardLayout.tileHeartSize,
+    this.accentWidth = 2.5,
+    this.padding = const EdgeInsets.fromLTRB(4, 3, 4, 2),
+    this.titleMaxLines = 2,
+    this.footer = const [],
+    this.scaleText = false,
+  });
+
+  static const Color background = Color(0xFF121212);
+
+  @override
+  Widget build(BuildContext context) {
+    final hearts = collectibleMasteryHearts(card);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background,
+        border: Border(
+          top: BorderSide(
+            color: collectibleTypeAccent(card),
+            width: accentWidth,
+          ),
+        ),
+      ),
+      // Content is laid out at its natural height and clipped, so a long
+      // title can never paint an overflow stripe.
+      child: ClipRect(
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: scaleText ? double.infinity : 1.0,
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minHeight: 0,
+            maxHeight: double.infinity,
+            child: Padding(
+              padding: padding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    card.title,
+                    maxLines: titleMaxLines,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: titleSize,
+                      height: 1.1,
+                    ),
+                  ),
+                  if (hearts > 0) ...[
+                    SizedBox(height: heartSize * 0.2),
+                    CollectibleMasteryHearts(count: hearts, size: heartSize),
+                  ],
+                  ...footer,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Row of [count] filled hearts (card mastery).
+class CollectibleMasteryHearts extends StatelessWidget {
+  final int count;
+  final double size;
+  final Color color;
+
+  const CollectibleMasteryHearts({
+    super.key,
+    required this.count,
+    required this.size,
+    this.color = Colors.white,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Mastery $count of ${kMasteryCopyThresholds.length}',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < count; i++)
+            Padding(
+              padding: EdgeInsets.only(right: size * 0.15),
+              child: Icon(Icons.favorite, size: size, color: color),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Cost on a locked tile. Owned cards show nothing here: their copy count
 /// sits with the status icons ([CollectibleCardStatusIcons]).
 /// Set [overArt] on full-bleed tiles so the text reads on the image.

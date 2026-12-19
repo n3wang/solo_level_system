@@ -12,9 +12,11 @@ import 'package:solo_level_system/constants/app_ui_sizes.dart';
 import 'package:solo_level_system/constants/color_palette.dart';
 import 'package:solo_level_system/models/enhanced_audio_model.dart';
 import 'package:solo_level_system/models/journal_entry_model.dart';
+import 'package:solo_level_system/models/user_progress_model.dart';
 import 'package:solo_level_system/screens/friends_screen.dart';
 import 'package:solo_level_system/services/app_nav.dart';
 import 'package:solo_level_system/services/auth_service.dart';
+import 'package:solo_level_system/utils/card_repository.dart';
 import 'package:solo_level_system/utils/image_utils.dart';
 import 'package:solo_level_system/utils/journal_service.dart';
 import 'package:solo_level_system/utils/media_permissions.dart';
@@ -2099,7 +2101,10 @@ class _TextTile extends StatelessWidget {
                   children: [
                     for (var i = 0; i < earned.length; i++) ...[
                       if (i > 0) const SizedBox(width: 4),
-                      CollectibleCardMini(card: earned[i]),
+                      CollectibleCardMini(
+                        card: earned[i],
+                        onTap: () => _openJournalCard(context, earned[i]),
+                      ),
                     ],
                   ],
                 ),
@@ -2123,7 +2128,10 @@ class _TextTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (rogueCard != null) ...[
-            CollectibleCardMini(card: rogueCard),
+            CollectibleCardMini(
+              card: rogueCard,
+              onTap: () => _openJournalCard(context, rogueCard),
+            ),
             const SizedBox(width: AppUiSizes.sm),
           ],
           Expanded(
@@ -2416,4 +2424,21 @@ class _AudioTileState extends State<_AudioTile> {
       ),
     );
   }
+}
+
+/// Opens a journal line's card preview in the shared detail modal. Read-only
+/// (no acquiring from the journal) and revealed like the mini it came from.
+void _openJournalCard(BuildContext context, CatalogCard card) {
+  final progress = Hive.isBoxOpen('userProgress')
+      ? Hive.box<UserProgressModel>('userProgress').get('progress')
+      : null;
+  unawaited(
+    showCollectibleCardDetail(
+      context: context,
+      card: card,
+      userProgress: progress ?? UserProgressModel(),
+      allowAcquire: false,
+      forceRevealContents: true,
+    ),
+  );
 }

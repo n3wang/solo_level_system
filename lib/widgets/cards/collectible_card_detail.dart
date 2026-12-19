@@ -488,16 +488,20 @@ class _CollectibleCardDetailDialogState
         ? _getLinkedCard(_currentEntry.linkedCardId)
         : null;
     final radius = BorderRadius.circular(AppUiSizes.modalRadius);
-    final lightBleed =
-        fullBleed && CollectibleCardLayout.isPngAsset(card.imageAsset);
-    final iconColor = fullBleed && !lightBleed
-        ? Colors.white
-        : scheme.onSurface;
+    final hasPicture =
+        revealed &&
+        !card.isProgram &&
+        (visuals.isNotEmpty || collectibleHasPicture(card));
+    final pictureFit = collectiblePictureFit(card);
+    final darkPicture =
+        visuals.isNotEmpty || (hasPicture && pictureFit == BoxFit.cover);
+    final iconColor = darkPicture ? Colors.white : scheme.onSurface;
+    final plateHeight = CollectibleCardLayout.nameplateHeight(size.height);
+    final showFacts =
+        revealed && !widget.hideCatalogFacts && card.hasCatalogFacts;
 
     return Material(
-      color: fullBleed
-          ? (lightBleed ? Colors.white : Colors.black)
-          : scheme.surface,
+      color: scheme.surface,
       elevation: 6,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
@@ -522,36 +526,53 @@ class _CollectibleCardDetailDialogState
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (fullBleed)
-                _buildFullBleedFace(revealed: revealed, visuals: visuals)
-              else
-                Opacity(
-                  opacity: _showDescription ? 0.28 : 1,
-                  child: _buildSquareFace(
-                    scheme: scheme,
-                    revealed: revealed,
-                    visuals: visuals,
-                    linkedCard: linkedCard,
-                  ),
+              // Same design as the grid tile: covering pictures fill the
+              // card and the nameplate lies over their bottom.
+              Positioned(
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: darkPicture ? 0 : plateHeight,
+                child: _buildArtArea(
+                  revealed: revealed,
+                  visuals: visuals,
+                  linkedCard: linkedCard,
+                  hasPicture: hasPicture,
+                  fit: pictureFit,
                 ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: plateHeight,
+                child: CollectibleCardNameplate(
+                  card: card,
+                  titleSize: CollectibleCardLayout.detailTitleFontSize,
+                  heartSize: CollectibleCardLayout.detailHeartSize,
+                  accentWidth: 5,
+                  scaleText: true,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppUiSizes.md,
+                    AppUiSizes.sm,
+                    AppUiSizes.md,
+                    AppUiSizes.xs,
+                  ),
+                  footer: [
+                    if (showFacts) ...[
+                      const SizedBox(height: AppUiSizes.xs),
+                      _buildCompactFacts(scheme, onDark: true),
+                    ],
+                  ],
+                ),
+              ),
               if (_showDescription)
                 _buildDescriptionOverlay(
                   scheme: scheme,
                   revealed: revealed,
                   isPhy: isPhy,
                   visuals: visuals,
-                ),
-              if (fullBleed && !_showDescription)
-                _buildFullBleedPills(revealed: revealed),
-              if (fullBleed && _showDescription)
-                Positioned(
-                  top: AppUiSizes.sm,
-                  left: AppUiSizes.md,
-                  right: miniAcquire ? 128 : 72,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: CollectibleCardTitlePill(card.title),
-                  ),
+                  bottomInset: plateHeight,
                 ),
               Positioned(
                 top: AppUiSizes.sm,
@@ -559,7 +580,7 @@ class _CollectibleCardDetailDialogState
                 child: _buildTopActions(
                   scheme,
                   revealed,
-                  chip: fullBleed,
+                  chip: darkPicture,
                   miniAcquire: miniAcquire,
                   canAttemptAcquire: canAttemptAcquire,
                 ),
@@ -609,84 +630,58 @@ class _CollectibleCardDetailDialogState
     );
   }
 
-  Widget _buildFullBleedFace({
-    required bool revealed,
-    required List<String> visuals,
-  }) {
-    if (visuals.isNotEmpty) {
-      return _buildRoomVisualPreview(visuals, fullBleed: true);
-    }
-    return CollectibleCardArt(
-      card: card,
-      expand: true,
-      revealContents: revealed,
-    );
-  }
-
-  Widget _buildSquareFace({
-    required ColorScheme scheme,
+  /// Picture area above the nameplate: room visuals, a cropped photo /
+  /// cover / scan, a sprite shown whole, the phy + linked-card pair, or the
+  /// centred type icon. Empty while the card is still hidden.
+  Widget _buildArtArea({
     required bool revealed,
     required List<String> visuals,
     required CatalogCard? linkedCard,
+    required bool hasPicture,
+    required BoxFit fit,
   }) {
+    if (!revealed) return const SizedBox.shrink();
+    if (visuals.isNotEmpty) {
+      return _buildRoomVisualPreview(visuals, fullBleed: true);
+    }
+    if (linkedCard != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppUiSizes.md,
+          40,
+          AppUiSizes.md,
+          AppUiSizes.sm,
+        ),
+        child: FittedBox(child: _buildDualCardArt(card, linkedCard, revealed)),
+      );
+    }
+    if (hasPicture) {
+      return CollectibleCardArt(
+        card: card,
+        expand: true,
+        fit: fit,
+        alignment: Alignment.topCenter,
+        applyRotation: !CollectibleCardLayout.isFullBleedAsset(card.imageAsset),
+        revealContents: revealed,
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
-        final pad =
-            constraints.maxWidth * CollectibleCardLayout.artMarginFraction;
-        final innerWidth = constraints.maxWidth - pad * 2;
-        const iconSpace = 32.0;
-        const reservedText = 118.0;
-        final maxArtHeight =
-            (constraints.maxHeight -
-                    iconSpace -
-                    reservedText -
-                    AppUiSizes.sm * 2)
-                .clamp(72.0, innerWidth);
-        final artSize = min(innerWidth, maxArtHeight);
+        final artSize = min(
+          CollectibleCardLayout.artSizeForWidth(constraints.maxWidth),
+          constraints.maxHeight - 48,
+        ).clamp(48.0, double.infinity);
         return Padding(
-          padding: EdgeInsets.fromLTRB(pad, AppUiSizes.sm, pad, AppUiSizes.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: iconSpace),
-              Center(
-                child: SizedBox(
-                  width: artSize,
-                  height: artSize,
-                  child: linkedCard != null
-                      ? FittedBox(
-                          child: _buildDualCardArt(card, linkedCard, revealed),
-                        )
-                      : visuals.isNotEmpty
-                      ? _buildRoomVisualPreview(visuals, fullBleed: false)
-                      : CollectibleCardArt(
-                          card: card,
-                          expand: true,
-                          revealContents: revealed,
-                          borderRadius: BorderRadius.circular(
-                            CollectibleCardLayout.artRadius,
-                          ),
-                        ),
-                ),
+          padding: const EdgeInsets.only(top: 32),
+          child: Center(
+            child: CollectibleCardArt(
+              card: card,
+              size: artSize,
+              revealContents: revealed,
+              borderRadius: BorderRadius.circular(
+                CollectibleCardLayout.artRadius,
               ),
-              const SizedBox(height: AppUiSizes.sm),
-              Text(
-                card.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                  height: 1.15,
-                ),
-              ),
-              if (revealed &&
-                  !widget.hideCatalogFacts &&
-                  card.hasCatalogFacts) ...[
-                const SizedBox(height: AppUiSizes.xs),
-                _buildCompactFacts(scheme),
-              ],
-            ],
+            ),
           ),
         );
       },
@@ -698,6 +693,7 @@ class _CollectibleCardDetailDialogState
     required bool revealed,
     required bool isPhy,
     required List<String> visuals,
+    double bottomInset = 0,
   }) {
     final bodyCopy = revealed
         ? (isPhy ? _currentEntry.text : _currentDescription)
@@ -714,7 +710,11 @@ class _CollectibleCardDetailDialogState
           ].join(' · ')
         : null;
 
-    return Positioned.fill(
+    return Positioned(
+      left: 0,
+      top: 0,
+      right: 0,
+      bottom: bottomInset,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppUiSizes.md,
@@ -770,24 +770,6 @@ class _CollectibleCardDetailDialogState
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildFullBleedPills({required bool revealed}) {
-    final category = card.category.trim();
-    return Positioned(
-      left: AppUiSizes.md,
-      right: AppUiSizes.md,
-      bottom: AppUiSizes.md,
-      child: Wrap(
-        spacing: AppUiSizes.xs,
-        runSpacing: AppUiSizes.xs,
-        children: [
-          CollectibleCardTitlePill(card.title),
-          if (revealed && !widget.hideCatalogFacts && category.isNotEmpty)
-            CollectibleCardTitlePill(category, emphasis: true),
-        ],
       ),
     );
   }
@@ -883,8 +865,10 @@ class _CollectibleCardDetailDialogState
     );
   }
 
-  Widget _buildCompactFacts(ColorScheme scheme) {
-    final muted = scheme.onSurface.withValues(alpha: 0.72);
+  Widget _buildCompactFacts(ColorScheme scheme, {bool onDark = false}) {
+    final muted = onDark
+        ? Colors.white70
+        : scheme.onSurface.withValues(alpha: 0.72);
     final style = Theme.of(context).textTheme.labelSmall?.copyWith(
       color: muted,
       fontWeight: FontWeight.w600,

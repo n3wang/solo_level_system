@@ -49,6 +49,13 @@ class CollectibleCardArt extends StatelessWidget {
   /// Image fit when painting bitmap art. Ignored for program / mystery art.
   final BoxFit fit;
 
+  /// Where a cropped ([BoxFit.cover]) picture is anchored.
+  final Alignment alignment;
+
+  /// Apply the catalog's [CatalogCard.imageRotateDegrees]. Card faces turn
+  /// it off for portrait page scans so the scan fills the portrait card.
+  final bool applyRotation;
+
   /// When null, square art uses [CollectibleCardLayout.artRadius]; expanded
   /// art is unclipped so the parent card can clip.
   final BorderRadius? borderRadius;
@@ -61,6 +68,8 @@ class CollectibleCardArt extends StatelessWidget {
     this.revealContents = true,
     this.expand = false,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
+    this.applyRotation = true,
     this.borderRadius,
   });
 
@@ -121,6 +130,7 @@ class CollectibleCardArt extends StatelessWidget {
             width: width,
             height: height,
             fit: fit,
+            alignment: alignment,
             errorBuilder: (_, __, ___) => fallback,
           ),
           path: local,
@@ -148,6 +158,7 @@ class CollectibleCardArt extends StatelessWidget {
           width: width,
           height: height,
           fit: fit,
+          alignment: alignment,
           errorBuilder: (_, __, ___) => fallback,
         ),
         path: asset,
@@ -180,7 +191,7 @@ class CollectibleCardArt extends StatelessWidget {
   /// CSV page tokens like `258r` seed [CatalogCard.imageRotateDegrees] (90° CW).
   Widget _applyImageRotation(Widget child) {
     final degrees = card.imageRotateDegrees % 360;
-    if (degrees == 0) return child;
+    if (degrees == 0 || !applyRotation) return child;
     if (degrees % 90 == 0) {
       return RotatedBox(quarterTurns: (degrees ~/ 90) % 4, child: child);
     }

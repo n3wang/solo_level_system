@@ -37,39 +37,22 @@ class CollectibleCardTile extends StatelessWidget {
         ? true
         : availablePoints! >= card.pointsCost;
     final revealed = forceRevealContents || revealCollectibleContents(card);
-    final localPath = overrideLocalImagePath ?? card.localImagePath;
-    final hasPaintedArt =
-        (localPath != null && localPath.isNotEmpty) ||
-        (card.imageAsset != null && card.imageAsset!.isNotEmpty) ||
-        (card.imageIndex != null && card.imageIndex! > 0);
-    final fullBleed =
-        revealed &&
-        (CollectibleCardLayout.isFullBleedAsset(card.imageAsset) ||
-            (artOnly && hasPaintedArt));
+    final hasPicture = collectibleHasPicture(
+      card,
+      overrideLocalImagePath: overrideLocalImagePath,
+    );
     final radius = BorderRadius.circular(AppUiSizes.radiusMd);
     // Locked cards get a dashed outline instead of the solid one.
     final locked = !card.isAcquired && !artOnly;
 
-    final face = fullBleed
-        ? _buildFullBleedFace(
+    final face = artOnly && revealed && hasPicture
+        ? _buildArtOnlyFace(scheme: scheme, radius: radius)
+        : _buildCardFace(
             context,
             scheme: scheme,
             radius: radius,
             revealed: revealed,
-            canAfford: canAfford,
-          )
-        : (revealed && hasPaintedArt && !card.isProgram)
-        ? _buildTopArtFace(
-            context,
-            scheme: scheme,
-            radius: radius,
-            canAfford: canAfford,
-          )
-        : _buildSquareFace(
-            context,
-            scheme: scheme,
-            radius: radius,
-            revealed: revealed,
+            hasPicture: hasPicture,
             canAfford: canAfford,
           );
 
@@ -94,24 +77,63 @@ class CollectibleCardTile extends StatelessWidget {
       ? BorderSide(color: scheme.outline.withValues(alpha: 0.6))
       : BorderSide.none;
 
-  /// Picture runs edge to edge from the top of the card; title and footer
-  /// sit below it, status icons float over the art's top-right corner.
-  Widget _buildTopArtFace(
+  /// One design for every card: picture (or centred icon art) on top, black
+  /// [CollectibleCardNameplate] with title + mastery hearts below, status
+  /// icons over the picture's top-right corner.
+  Widget _buildCardFace(
     BuildContext context, {
     required ColorScheme scheme,
     required BorderRadius radius,
+    required bool revealed,
+    required bool hasPicture,
     required bool canAfford,
   }) {
-    final localPath = overrideLocalImagePath ?? card.localImagePath;
-    final hasLocal = localPath != null && localPath.isNotEmpty;
-    // Only catalog icon sprites (drawn on white) are shown whole; photos,
-    // album covers (PNG included) and GIFs crop to fill from the top edge.
-    final fit =
-        !hasLocal &&
-            (CollectibleCardLayout.isIconAsset(card.imageAsset) ||
-                (card.imageIndex != null && card.imageIndex! > 0))
-        ? BoxFit.contain
-        : BoxFit.cover;
+    final showPicture = revealed && hasPicture && !card.isProgram;
+    final fit = collectiblePictureFit(
+      card,
+      overrideLocalImagePath: overrideLocalImagePath,
+    );
+    // Photos and page scans cover the whole card under the nameplate; icon
+    // sprites (drawn on white) stay whole above it. White status icons only
+    // read on a covering picture.
+    final coverFull = showPicture && fit == BoxFit.cover;
+    final iconsOnImage = coverFull;
+    final showDuration = card.isProgram && card.durationSeconds > 0;
+
+    final Widget art;
+    if (showPicture) {
+      art = CollectibleCardArt(
+        card: card,
+        expand: true,
+        fit: fit,
+        alignment: Alignment.topCenter,
+        applyRotation: !CollectibleCardLayout.isFullBleedAsset(card.imageAsset),
+        overrideLocalImagePath: overrideLocalImagePath,
+      );
+    } else if (!revealed) {
+      // Hidden (unrevealed) cards leave the face empty — no "?" art.
+      art = const SizedBox.shrink();
+    } else {
+      art = Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: AppUiSizes.xxs),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final artSize = CollectibleCardLayout.artSizeForWidth(
+              constraints.maxWidth,
+              maxHeight: constraints.maxHeight,
+            );
+            return Center(
+              child: CollectibleCardArt(
+                card: card,
+                size: artSize,
+                overrideLocalImagePath: overrideLocalImagePath,
+                revealContents: revealed,
+              ),
+            );
+          },
+        ),
+      );
+    }
 
     return Material(
       color: scheme.surface,
@@ -120,154 +142,75 @@ class CollectibleCardTile extends StatelessWidget {
         side: _outline(scheme),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Same ratio on every tile: art is 3/4 of the card's height.
-          AspectRatio(
-            aspectRatio: CollectibleCardLayout.tileArtAspectRatio,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CollectibleCardArt(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final plateHeight = CollectibleCardLayout.nameplateHeight(
+            constraints.maxHeight,
+          );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: coverFull ? 0 : plateHeight,
+                child: art,
+              ),
+              Positioned(
+                top: AppUiSizes.xs,
+                right: AppUiSizes.xs,
+                child: CollectibleCardStatusIcons(
                   card: card,
-                  expand: true,
-                  fit: fit,
-                  overrideLocalImagePath: overrideLocalImagePath,
-                ),
-                Positioned(
-                  top: AppUiSizes.xs,
-                  right: AppUiSizes.xs,
-                  child: CollectibleCardStatusIcons(
-                    card: card,
-                    revealed: true,
-                    onImage: true,
-                    canAfford: canAfford,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Remaining 1/4: title.
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppUiSizes.xs,
-                vertical: AppUiSizes.xxs,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  card.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: CollectibleCardLayout.tileTitleFontSize,
-                    height: 1.1,
-                  ),
+                  revealed: revealed,
+                  onImage: iconsOnImage,
+                  canAfford: canAfford,
                 ),
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSquareFace(
-    BuildContext context, {
-    required ColorScheme scheme,
-    required BorderRadius radius,
-    required bool revealed,
-    required bool canAfford,
-  }) {
-    // Cost sits with the top-right icons; the footer is only the timer.
-    final showDuration = card.isProgram && card.durationSeconds > 0;
-    final outline = _outline(scheme);
-    return Container(
-      padding: const EdgeInsets.all(AppUiSizes.xs),
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        border: outline == BorderSide.none
-            ? null
-            : Border.fromBorderSide(outline),
-        color: scheme.surface,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: CollectibleCardStatusIcons(
-              card: card,
-              revealed: revealed,
-              canAfford: canAfford,
-            ),
-          ),
-          Expanded(
-            // Hidden (unrevealed) cards leave the face empty — no "?" art.
-            child: !revealed
-                ? const SizedBox.shrink()
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final artSize = CollectibleCardLayout.artSizeForWidth(
-                        constraints.maxWidth,
-                        maxHeight: constraints.maxHeight,
-                      );
-                      return Center(
-                        child: CollectibleCardArt(
-                          card: card,
-                          size: artSize,
-                          overrideLocalImagePath: overrideLocalImagePath,
-                          revealContents: revealed,
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: plateHeight,
+                child: CollectibleCardNameplate(
+                  card: card,
+                  footer: [
+                    if (showDuration)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.timer_outlined,
+                              size: 7,
+                              color: Colors.white70,
+                            ),
+                            const SizedBox(width: 2),
+                            Text(
+                              card.formattedDuration,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 7,
+                              ),
+                            ),
+                          ],
                         ),
-                      );
-                    },
-                  ),
-          ),
-          Text(
-            card.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: CollectibleCardLayout.tileTitleFontSize,
-              height: 1.15,
-            ),
-          ),
-          if (showDuration) ...[
-            const SizedBox(height: AppUiSizes.xxs),
-            Row(
-              children: [
-                Icon(
-                  Icons.timer_outlined,
-                  size: 10,
-                  color: scheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                  ],
                 ),
-                const SizedBox(width: 2),
-                Text(
-                  card.formattedDuration,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurface.withValues(alpha: 0.6),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 9,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildFullBleedFace(
-    BuildContext context, {
+  /// Photo / heatmap previews: picture fills the whole face, no chrome.
+  Widget _buildArtOnlyFace({
     required ColorScheme scheme,
     required BorderRadius radius,
-    required bool revealed,
-    required bool canAfford,
   }) {
     return Material(
       color: CollectibleCardLayout.isPngAsset(card.imageAsset)
@@ -278,48 +221,10 @@ class CollectibleCardTile extends StatelessWidget {
         side: _outline(scheme),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          CollectibleCardArt(
-            card: card,
-            expand: true,
-            overrideLocalImagePath: overrideLocalImagePath,
-            revealContents: revealed,
-          ),
-          if (!artOnly) ...[
-            Positioned(
-              top: AppUiSizes.xs,
-              right: AppUiSizes.xs,
-              child: CollectibleCardStatusIcons(
-                card: card,
-                revealed: revealed,
-                onImage: true,
-                canAfford: canAfford,
-              ),
-            ),
-            Positioned(
-              left: AppUiSizes.xs,
-              right: AppUiSizes.xs,
-              bottom: AppUiSizes.xs,
-              child: Row(
-                children: [
-                  Flexible(
-                    child: CollectibleCardTitlePill(
-                      card.title,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: CollectibleCardLayout.tileTitleFontSize,
-                        height: 1.1,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
+      child: CollectibleCardArt(
+        card: card,
+        expand: true,
+        overrideLocalImagePath: overrideLocalImagePath,
       ),
     );
   }

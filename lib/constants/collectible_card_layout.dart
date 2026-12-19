@@ -57,23 +57,38 @@ class CollectibleCardLayout {
   /// Gap between grid tiles.
   static const double gridSpacing = AppUiSizes.sm;
 
-  /// Share of the tile's height taken by top-anchored art. Fixed so every
-  /// picture tile crops to the same ratio.
-  static const double tileArtHeightFraction = 0.75;
+  /// Share of the card's height above the black nameplate (title + mastery
+  /// hearts). Photos and page scans fill the whole card and the nameplate
+  /// lies over their bottom; icon art stays in this top share. Same on tiles and the detail
+  /// card so every card has one design.
+  static const double artHeightFraction = 0.70;
 
-  /// Width / height of the top art box: the card ratio stretched by
-  /// [tileArtHeightFraction].
-  static const double tileArtAspectRatio = aspectRatio / tileArtHeightFraction;
+  /// Flex weights for [artHeightFraction] in a Column.
+  static const int artFlex = 70;
+  static const int nameplateFlex = 30;
 
-  /// Tile title size (bold). Small on purpose: tiles are ~80px wide.
-  static const double tileTitleFontSize = 9.5;
+  /// Tile nameplate title size. Small on purpose so long titles still fit.
+  static const double tileTitleFontSize = 8;
+
+  /// Tile mastery heart size.
+  static const double tileHeartSize = 7;
+
+  /// Detail-card nameplate title / heart sizes.
+  static const double detailTitleFontSize = 15;
+  static const double detailHeartSize = 14;
 
   /// Catalog icon sprites (`assets/images/icon/…`): small art drawn on white
-  /// that should be shown whole rather than cropped to fill a tile.
+  /// that should be shown whole rather than cropped to fill a tile. Portrait
+  /// page scans in the same folder ([isFullBleedAsset]) are not icons.
   static bool isIconAsset(String? imageAsset) {
     if (imageAsset == null || imageAsset.isEmpty) return false;
-    return imageAsset.startsWith('assets/images/icon/');
+    return imageAsset.startsWith('assets/images/icon/') &&
+        !isFullBleedAsset(imageAsset);
   }
+
+  /// Nameplate height for a card of [cardHeight].
+  static double nameplateHeight(double cardHeight) =>
+      cardHeight * nameplateFlex / (artFlex + nameplateFlex);
 
   /// Corner radius for card art — same as the tile card chrome.
   static const double artRadius = AppUiSizes.radiusMd;
