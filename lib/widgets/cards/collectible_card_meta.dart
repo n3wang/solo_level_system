@@ -20,6 +20,8 @@ IconData collectibleTypeIcon(String type) {
       return Icons.fitness_center;
     case CardType.option:
       return Icons.tune;
+    case CardType.route:
+      return Icons.route;
     case CardType.collection:
       return Icons.diamond_outlined;
   }
@@ -78,6 +80,7 @@ const List<String> kCollectibleTypeFilters = [
   'music',
   'exercise',
   'option',
+  'route',
 ];
 
 /// Special filter value for bookmarked cards (hub + overview).
@@ -113,6 +116,8 @@ String collectibleAcquirePrompt(CardType type) {
       return 'Acquire to discover.';
     case CardType.exercise:
       return 'Acquire to unlock.';
+    case CardType.route:
+      return 'Run it to save it.';
     case CardType.room:
     case CardType.reward:
     case CardType.collection:
@@ -160,6 +165,7 @@ Color collectibleTypeAccent(CatalogCard card) {
     case CardType.option:
       color = AppColorPalette.color3;
     case CardType.exercise:
+    case CardType.route:
       color = AppColorPalette.color1;
     case CardType.reward:
       color = AppColorPalette.color4;

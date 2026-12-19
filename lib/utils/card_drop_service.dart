@@ -56,6 +56,8 @@ class CardDropService {
       return false;
     }
     if (card.cardType == CardType.reward) return false;
+    // Route cards are earned by running a route, never by loot.
+    if (card.cardType == CardType.route) return false;
     if (!AppEnvironment.isDev &&
         card.category.trim().toLowerCase() == 'dnd5e') {
       return false;

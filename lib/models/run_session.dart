@@ -7,6 +7,7 @@ class TrackPoint {
   final double lat;
   final double lng;
   final double? accuracyMeters;
+  final double? altitude;
   final bool startsSegment;
 
   const TrackPoint({
@@ -14,6 +15,7 @@ class TrackPoint {
     required this.lat,
     required this.lng,
     this.accuracyMeters,
+    this.altitude,
     this.startsSegment = false,
   });
 
@@ -23,6 +25,7 @@ class TrackPoint {
       lat: lat,
       lng: lng,
       accuracyMeters: accuracyMeters,
+      altitude: altitude,
       startsSegment: startsSegment ?? this.startsSegment,
     );
   }
@@ -32,6 +35,7 @@ class TrackPoint {
     'lat': lat,
     'lng': lng,
     'accuracyMeters': accuracyMeters,
+    'altitude': altitude,
     'startsSegment': startsSegment,
   };
 
@@ -41,6 +45,7 @@ class TrackPoint {
       lat: (raw['lat'] as num).toDouble(),
       lng: (raw['lng'] as num).toDouble(),
       accuracyMeters: (raw['accuracyMeters'] as num?)?.toDouble(),
+      altitude: (raw['altitude'] as num?)?.toDouble(),
       startsSegment: raw['startsSegment'] == true,
     );
   }
@@ -159,6 +164,53 @@ class RunSession {
     final text = formatMeters(meters);
     if (distanceSource == 'steps') return '$text from steps';
     return text;
+  }
+
+  /// Below this speed between two fixes the runner counts as stopped.
+  static const movingSpeedMps = 0.5;
+
+  /// Time spent moving: gaps between consecutive points of one segment
+  /// whose speed is at least [movingSpeedMps]. Falls back to elapsed time
+  /// when there is no GPS track.
+  Duration movingTimeAt(DateTime now) {
+    final segments = segmentsOf(points);
+    if (segments.isEmpty) return elapsedAt(endedAt ?? now);
+    var ms = 0;
+    for (final segment in segments) {
+      for (var i = 1; i < segment.length; i++) {
+        final a = segment[i - 1];
+        final b = segment[i];
+        final dt = b.at.difference(a.at).inMilliseconds;
+        if (dt <= 0) continue;
+        final meters = haversineMeters(a.lat, a.lng, b.lat, b.lng);
+        if (meters / (dt / 1000.0) >= movingSpeedMps) ms += dt;
+      }
+    }
+    final elapsed = elapsedAt(endedAt ?? now);
+    if (ms > elapsed.inMilliseconds) return elapsed;
+    return Duration(milliseconds: ms);
+  }
+
+  /// Seconds per km over moving time, or null under 100 m.
+  double? avgPaceSecPerKmAt(DateTime now) {
+    final meters = displayDistanceMeters;
+    if (meters < 100) return null;
+    final seconds = movingTimeAt(now).inMilliseconds / 1000.0;
+    if (seconds <= 0) return null;
+    return seconds / (meters / 1000.0);
+  }
+
+  String? avgPaceLabelAt(DateTime now) {
+    final pace = avgPaceSecPerKmAt(now);
+    if (pace == null) return null;
+    return formatPace(pace);
+  }
+
+  static String formatPace(double secPerKm) {
+    final total = secPerKm.round();
+    final minutes = total ~/ 60;
+    final seconds = (total % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds /km';
   }
 
   static String formatMeters(double meters) {

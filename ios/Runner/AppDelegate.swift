@@ -1,5 +1,6 @@
 import CoreMotion
 import Flutter
+import GoogleMaps
 import UIKit
 
 private let runPedometer = CMPedometer()
@@ -10,6 +11,10 @@ private let runPedometer = CMPedometer()
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    if let key = Bundle.main.object(forInfoDictionaryKey: "MapsApiKey") as? String,
+       !key.isEmpty {
+      GMSServices.provideAPIKey(key)
+    }
     GeneratedPluginRegistrant.register(with: self)
     let ok = super.application(application, didFinishLaunchingWithOptions: launchOptions)
     if let controller = window?.rootViewController as? FlutterViewController {

@@ -13,7 +13,10 @@ enum CardType {
   room('room'),
   music('music'),
   exercise('exercise'),
-  option('option');
+  option('option'),
+
+  /// A run route saved from a park run. Earned by running, never dropped.
+  route('route');
 
   const CardType(this.wire);
 

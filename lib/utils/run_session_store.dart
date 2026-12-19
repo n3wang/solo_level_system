@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:hive/hive.dart';
 import 'package:solo_level_system/models/run_session.dart';
 import 'package:solo_level_system/models/workout_session_model.dart';
+import 'package:solo_level_system/utils/route_geometry.dart';
 import 'package:solo_level_system/utils/run_platform.dart';
 import 'package:uuid/uuid.dart';
 
@@ -120,6 +121,64 @@ class RunSessionStore {
     return session;
   }
 
+  /// Any stored run by id, open or not.
+  Future<RunSession?> loadById(String id) async {
+    final box = await _sessions();
+    final raw = box.get(id);
+    if (raw is! Map) return null;
+    return RunSession.fromMap(raw);
+  }
+
+  /// The run behind a history row. Rows written before `runSessionId`
+  /// existed are found by scanning for the matching `workoutSessionId`.
+  Future<RunSession?> loadForWorkout(WorkoutSessionModel workout) async {
+    final id = workout.additionalData['runSessionId'];
+    if (id is String && id.isNotEmpty) {
+      final found = await loadById(id);
+      if (found != null) return found;
+    }
+    final box = await _sessions();
+    for (final raw in box.values) {
+      if (raw is Map && raw['workoutSessionId'] == workout.id) {
+        return RunSession.fromMap(raw);
+      }
+    }
+    return null;
+  }
+
+  /// Merges [data] into a history row's `additionalData` (place name,
+  /// parks, map snapshot). Written once, read by lists without any map API.
+  Future<void> updateHistoryData(
+    String workoutId,
+    Map<String, dynamic> data,
+  ) {
+    return _enqueue(() async {
+      final history = await _history();
+      final workout = history.get(workoutId);
+      if (workout == null) return;
+      workout.additionalData = {...workout.additionalData, ...data};
+      await history.put(workoutId, workout);
+    });
+  }
+
+  WorkoutSessionModel? historyRow(String workoutId) {
+    if (!Hive.isBoxOpen(sessionsHistoryBoxName)) return null;
+    return Hive.box<WorkoutSessionModel>(sessionsHistoryBoxName).get(workoutId);
+  }
+
+  /// Simplified route segments, computed once at finish.
+  static List<List<GeoPoint>> simplifiedSegments(RunSession session) {
+    return RunSession.segmentsOf(session.points)
+        .map(
+          (segment) => RouteGeometry.simplify(
+            segment.map((p) => GeoPoint(p.lat, p.lng)).toList(),
+            toleranceM: 3,
+          ),
+        )
+        .where((segment) => segment.length >= 2)
+        .toList();
+  }
+
   Future<RunSession> finish(
     RunSession session, {
     required DateTime endedAt,
@@ -157,6 +216,8 @@ class RunSessionStore {
     final workoutId = _uuid.v4();
     session.workoutSessionId = workoutId;
     final distance = session.displayDistanceMeters;
+    final simplified = simplifiedSegments(session);
+    final bounds = GeoBounds.of(simplified.expand((s) => s));
     final workout = WorkoutSessionModel(
       id: workoutId,
       routineId: 'run',
@@ -176,6 +237,12 @@ class RunSessionStore {
         'steps': session.steps,
         'runStatus': session.status,
         'pointCount': session.points.length,
+        'runSessionId': session.id,
+        'movingSeconds': session.movingTimeAt(ended).inSeconds,
+        'avgPaceSecPerKm': session.avgPaceSecPerKmAt(ended),
+        if (simplified.isNotEmpty)
+          'route': RouteGeometry.encodeSegments(simplified),
+        if (bounds != null) 'bounds': bounds.toList(),
       },
     );
     await history.put(workoutId, workout);
